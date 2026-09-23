@@ -4,15 +4,20 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 
 dotenv.config();
+
 const app = express();
+const port = 5000;
+const MONGODB_URL = process.env.MONGODB_URL;
 
 app.use(cors());
 app.use(express.json());
 
-const port = 5000;
-
 app.get("/", (req, res) => {
   res.send("Server online!");
+});
+
+mongoose.connect(MONGODB_URL).then(() => {
+  console.log("MONGODB ONLINE!");
 });
 
 app.listen(port, () => {
