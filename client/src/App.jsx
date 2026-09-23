@@ -15,9 +15,9 @@ function App() {
     <div className="flex min-h-screen">
       {/* Left panel */}
       <div className="relative hidden flex-1 flex-col justify-center overflow-hidden bg-black px-16 py-12 text-white md:flex">
-        <span className="absolute left-16 top-16 h-[70px] w-[70px] rounded-full border border-yellow-400" />
+        <span className="absolute left-16 top-16 h-17.5 w-17.5 rounded-full border border-yellow-400" />
         <span className="absolute left-40 top-32 h-9 w-9 rounded-md bg-black border border-yellow-400" />
-        <span className="absolute bottom-20 left-24 h-[50px] w-[50px] rounded-full bg-yellow-400" />
+        <span className="absolute bottom-20 left-24 h-12.5 w-12.5 rounded-full bg-yellow-400" />
 
         <p className="mb-3 text-xs font-semibold tracking-widest text-yellow-400">
           BukSU-OVPCASS PORTAL
@@ -58,7 +58,7 @@ function App() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="mb-4 h-[42px] w-full rounded-lg border border-neutral-200 px-3.5 text-sm outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-400/30"
+              className="mb-4 h-10.5 w-full rounded-lg border border-neutral-200 px-3.5 text-sm outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-400/30"
             />
 
             <label
@@ -75,7 +75,7 @@ function App() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="h-[42px] w-full rounded-lg border border-neutral-200 px-3.5 pr-14 text-sm outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-400/30"
+                className="h-10.5 w-full rounded-lg border border-neutral-200 px-3.5 pr-14 text-sm outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-400/30"
               />
               <button
                 type="button"
