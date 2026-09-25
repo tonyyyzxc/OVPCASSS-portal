@@ -1,14 +1,68 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
+import { GoogleLogin } from "@react-oauth/google";
 
 function App() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+  const hiddenGoogleBtn = useRef(null);
 
-  const handleSubmit = (e) => {
+  const API_URL = import.meta.env.VITE_API_URL;
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // TODO: wire up to auth endpoint
-    console.log({ email, password });
+    setError("");
+    try {
+      const res = await fetch(`${API_URL}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Login failed");
+        return;
+      }
+
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("user", JSON.stringify(data.user));
+      window.location.href = "/dashboard";
+    } catch (err) {
+      console.error("Login error:", err);
+      setError("Something went wrong. Try again.");
+    }
+  };
+
+  const handleGoogleSuccess = async (credentialResponse) => {
+    setError("");
+    try {
+      const res = await fetch(`${API_URL}/api/auth/google`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken: credentialResponse.credential }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Google sign-in failed");
+        return;
+      }
+
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("user", JSON.stringify(data.user));
+      window.location.href = "/dashboard";
+    } catch (err) {
+      console.error("Google login error:", err);
+      setError("Something went wrong. Try again.");
+    }
+  };
+
+  const triggerGoogleLogin = () => {
+    const realButton =
+      hiddenGoogleBtn.current?.querySelector('div[role="button"]');
+    realButton?.click();
   };
 
   return (
@@ -97,6 +151,11 @@ function App() {
             Please sign in to your account.
           </p>
 
+          {error && (
+            <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+              {error}
+            </p>
+          )}
           <form onSubmit={handleSubmit}>
             <label
               htmlFor="email"
@@ -169,11 +228,28 @@ function App() {
 
           <button
             type="button"
+            onClick={triggerGoogleLogin}
             className="mb-6 flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-neutral-400 text-sm font-medium text-black hover:bg-neutral-50"
           >
             <GoogleIcon />
             Continue with Google
           </button>
+
+          <div
+            ref={hiddenGoogleBtn}
+            style={{
+              position: "absolute",
+              opacity: 0,
+              pointerEvents: "none",
+              height: 0,
+              overflow: "hidden",
+            }}
+          >
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={() => setError("Google sign-in failed")}
+            />
+          </div>
 
           <div className="rounded-lg bg-neutral-50 px-4 py-3 text-center text-sm text-neutral-600">
             Having trouble signing in?{" "}
