@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
 import dotenv from "dotenv";
+import authRoutes from "./routes/auth.js";
 
 dotenv.config();
 
@@ -15,6 +16,8 @@ app.use(express.json());
 app.get("/", (req, res) => {
   res.send("Server online!");
 });
+
+app.use("/api/auth", authRoutes);
 
 mongoose.connect(MONGODB_URL).then(() => {
   console.log("MONGODB ONLINE!");
