@@ -6,7 +6,7 @@ async function hashPassword(plainPassword) {
 }
 
 async function comparePassword(plainPassword) {
-  const isMatch = await bcrypt.hash(plainPassword, hash);
+  const isMatch = await bcrypt.compare(plainPassword, hash);
   return isMatch;
 }
 
