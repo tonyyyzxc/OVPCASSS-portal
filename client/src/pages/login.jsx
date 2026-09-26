@@ -222,7 +222,7 @@ function App() {
 
           <div className="mb-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-neutral-200" />
-            <p className="text-xs text-neutral-600">Or continue with</p>
+            <p className="text-xs text-neutral-600">Or</p>
             <span className="h-px flex-1 bg-neutral-200" />
           </div>
 

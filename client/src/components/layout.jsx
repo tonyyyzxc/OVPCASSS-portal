@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import SidebarNav from "./sidebarNav";
 import TopBar from "./topBar";
@@ -16,6 +16,10 @@ export default function Layout() {
   const location = useLocation();
   const activeId = location.pathname.replace("/", "") || "dashboard";
   const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  useEffect(() => {
+    document.title = `${titleMap[activeId] || "Dashboard"} | OVPCASS`;
+  }, [activeId]);
 
   const handleSelect = (id) => navigate(`/${id}`);
 
