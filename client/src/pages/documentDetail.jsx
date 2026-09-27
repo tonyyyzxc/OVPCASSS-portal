@@ -129,7 +129,7 @@ export default function DocumentDetail() {
               <div className="w-8 h-8 rounded-full bg-black/5 flex items-center justify-center text-xs font-semibold text-black/70 shrink-0">
                 {getInitials(c.name)}
               </div>
-              <div className="flex-1 bg-black/[0.02] rounded-lg px-3 py-2">
+              <div className="flex-1 bg-black/2 rounded-lg px-3 py-2">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-sm font-medium text-black">
                     {c.name}
