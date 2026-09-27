@@ -157,7 +157,9 @@ export default function Documents() {
                 </span>
               </div>
               <div>
-                <p className="text-sm text-blue-700">{doc.office}</p>
+                <p className="text-sm text-black dark:text-white">
+                  {doc.office}
+                </p>
                 <p className="text-xs text-black/40">{doc.uploader}</p>
               </div>
               <span className="text-sm text-black/60">{doc.date}</span>

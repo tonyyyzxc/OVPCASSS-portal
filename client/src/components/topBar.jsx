@@ -1,4 +1,4 @@
-import { Bell, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Bell, PanelLeftClose, PanelLeftOpen, Sun, Moon } from "lucide-react";
 
 export default function TopBar({
   pageTitle,
@@ -6,6 +6,8 @@ export default function TopBar({
   userRole,
   sidebarOpen,
   onToggleSidebar,
+  darkMode,
+  onToggleDarkMode,
 }) {
   const initials = userName
     .split(" ")
@@ -13,11 +15,11 @@ export default function TopBar({
     .join("");
 
   return (
-    <div className="flex items-center justify-between h-17 px-6 bg-white border-b border-black/10">
+    <div className="flex items-center justify-between h-17 px-6 bg-white dark:bg-neutral-900 border-b border-black/10 dark:border-white/10">
       <div className="flex items-center gap-3">
         <button
           onClick={onToggleSidebar}
-          className="p-1 rounded-md text-black/60 hover:bg-black/5 hover:text-black transition-colors"
+          className="p-1 rounded-md text-black/60 dark:text-white/60 hover:bg-black/5 dark:hover:bg-white/10 hover:text-black dark:hover:text-white transition-colors"
         >
           {sidebarOpen ? (
             <PanelLeftClose className="w-4.5 h-4.5" strokeWidth={1.75} />
@@ -26,15 +28,27 @@ export default function TopBar({
           )}
         </button>
         <div className="flex items-center gap-1.5 text-l">
-          <span className="text-black/70">OVPCASS</span>
-          <span className="text-black/30">/</span>
-          <span className="font-semibold text-black">{pageTitle}</span>
+          <span className="text-black/70 dark:text-white/70">OVPCASS</span>
+          <span className="text-black/30 dark:text-white/30">/</span>
+          <span className="font-semibold text-black dark:text-white">
+            {pageTitle}
+          </span>
         </div>
       </div>
 
       <div className="flex items-center gap-5">
+        <button
+          onClick={onToggleDarkMode}
+          className="text-black/70 dark:text-white/70 hover:text-black dark:hover:text-white transition-colors"
+        >
+          {darkMode ? (
+            <Sun className="w-5 h-5" strokeWidth={1.75} />
+          ) : (
+            <Moon className="w-5 h-5" strokeWidth={1.75} />
+          )}
+        </button>
         <Bell
-          className="w-5 h-5 text-black/70 cursor-pointer"
+          className="w-5 h-5 text-black/70 dark:text-white/70 cursor-pointer"
           strokeWidth={1.75}
         />
         <div className="flex items-center gap-2">
@@ -42,10 +56,12 @@ export default function TopBar({
             <span className="text-black text-xs font-semibold">{initials}</span>
           </div>
           <div className="flex flex-col leading-tight">
-            <span className="text-[13px] font-medium text-black">
+            <span className="text-[13px] font-medium text-black dark:text-white">
               {userName}
             </span>
-            <span className="text-[11px] text-black/50">{userRole}</span>
+            <span className="text-[11px] text-black/50 dark:text-white/50">
+              {userRole}
+            </span>
           </div>
         </div>
       </div>

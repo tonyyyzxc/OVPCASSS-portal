@@ -16,10 +16,18 @@ export default function Layout() {
   const location = useLocation();
   const activeId = location.pathname.replace("/", "") || "dashboard";
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [darkMode, setDarkMode] = useState(
+    () => localStorage.getItem("theme") === "dark",
+  );
 
   useEffect(() => {
     document.title = `${titleMap[activeId] || "Dashboard"} | OVPCASS`;
   }, [activeId]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", darkMode);
+    localStorage.setItem("theme", darkMode ? "dark" : "light");
+  }, [darkMode]);
 
   const handleSelect = (id) => navigate(`/${id}`);
 
@@ -45,8 +53,10 @@ export default function Layout() {
           userRole="Evaluator · Registrar's Office"
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((v) => !v)}
+          darkMode={darkMode}
+          onToggleDarkMode={() => setDarkMode((v) => !v)}
         />
-        <div className="flex-1 overflow-y-auto bg-black/2 p-6">
+        <div className="flex-1 overflow-y-auto bg-black/2 dark:bg-black p-6">
           <Outlet />
         </div>
       </div>

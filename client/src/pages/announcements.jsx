@@ -75,7 +75,9 @@ export default function Announcements() {
                   strokeWidth={1.75}
                 />
                 <div>
-                  <p className="text-sm font-medium text-blue-700">{s.title}</p>
+                  <p className="text-sm font-medium text-black dark:text-white">
+                    {s.title}
+                  </p>
                   <p className="text-xs text-black/50">
                     {s.date} · {s.time}
                   </p>

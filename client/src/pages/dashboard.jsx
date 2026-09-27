@@ -160,7 +160,9 @@ export default function Dashboard() {
             <div className="flex flex-col divide-y divide-black/5">
               {announcements.map((a) => (
                 <div key={a.title} className="py-3">
-                  <p className="text-sm font-medium text-blue-700">{a.title}</p>
+                  <p className="text-sm font-medium text-black dark:text-white">
+                    {a.title}
+                  </p>
                   <p className="text-xs text-black/50 mt-1">
                     {a.office} · {a.date}
                   </p>
@@ -176,7 +178,7 @@ export default function Dashboard() {
                 <div key={s.title} className="flex items-start gap-2 py-3">
                   <span className="text-black/40 mt-0.5">📅</span>
                   <div>
-                    <p className="text-sm font-medium text-blue-700">
+                    <p className="text-sm font-medium text-black dark:text-white">
                       {s.title}
                     </p>
                     <p className="text-xs text-black/50">

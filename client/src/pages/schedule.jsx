@@ -338,7 +338,7 @@ export default function Schedule() {
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="hidden sm:flex items-center gap-1 rounded-lg border bg-background p-1">
+          <div className="hidden sm:flex items-center gap-1 rounded-lg border border-border/80 bg-background p-1">
             <Button
               variant={view === "month" ? "secondary" : "ghost"}
               size="sm"
@@ -942,7 +942,7 @@ function EventCard({
                   </h4>
                   <div
                     className={cn(
-                      "h-3 w-3 rounded-full flex-shrink-0",
+                      "h-3 w-3 rounded-full shrink-0",
                       colorClasses.bg,
                     )}
                   />
@@ -1049,13 +1049,13 @@ function EventCard({
       </div>
       {isHovered && (
         <div className="absolute left-0 top-full z-50 mt-1 w-72">
-          <Card className="border-2 p-4 shadow-xl">
+          <Card className="border-2  p-4 shadow-xl">
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <h4 className="font-semibold leading-tight">{event.title}</h4>
                 <div
                   className={cn(
-                    "h-4 w-4 rounded-full flex-shrink-0",
+                    "h-4 w-4 rounded-full shrink-0",
                     colorClasses.bg,
                   )}
                 />
@@ -1130,11 +1130,11 @@ function MonthView({
 
   return (
     <Card className="overflow-hidden">
-      <div className="grid grid-cols-7 border-b">
+      <div className="grid grid-cols-7 border-b border-border/40">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
           <div
             key={day}
-            className="border-r p-2 text-center text-xs font-medium last:border-r-0 sm:text-sm"
+            className="border-r border-border/40 p-2 text-center text-xs font-medium last:border-r-0 sm:text-sm"
           >
             <span className="hidden sm:inline">{day}</span>
             <span className="sm:hidden">{day.charAt(0)}</span>
@@ -1151,7 +1151,7 @@ function MonthView({
             <div
               key={index}
               className={cn(
-                "min-h-20 border-b border-r p-1 transition-colors last:border-r-0 sm:min-h-24 sm:p-2",
+                "min-h-20 border-b border-r border-border/40 p-1 transition-colors last:border-r-0 sm:min-h-24 sm:p-2",
                 !isCurrentMonth && "bg-muted/30",
                 "hover:bg-accent/50",
               )}
@@ -1252,7 +1252,7 @@ function WeekView({
       <div className="grid grid-cols-8">
         {hours.map((hour) => (
           <div key={`row-${hour}`} className="contents">
-            <div className="border-b border-r p-1 text-[10px] text-muted-foreground sm:p-2 sm:text-xs">
+            <div className="border-b border-border/40 p-1 text-[10px] text-muted-foreground sm:p-2 sm:text-xs">
               {hour.toString().padStart(2, "0")}:00
             </div>
             {weekDays.map((day) => {
@@ -1260,7 +1260,7 @@ function WeekView({
               return (
                 <div
                   key={`${day.toISOString()}-${hour}`}
-                  className="min-h-12 border-b border-r p-0.5 transition-colors hover:bg-accent/50 last:border-r-0 sm:min-h-16 sm:p-1"
+                  className="min-h-12 border-b border-border/40 p-0.5 transition-colors hover:bg-accent/50 last:border-r-0 sm:min-h-16 sm:p-1"
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={() => onDrop(day, hour)}
                 >
@@ -1379,7 +1379,7 @@ function ListView({ events, onEventClick, getColorClasses }) {
                   <div
                     key={event.id}
                     onClick={() => onEventClick(event)}
-                    className="group cursor-pointer rounded-lg border bg-card p-3 transition-all hover:shadow-md hover:scale-[1.01] sm:p-4"
+                    className="group cursor-pointer rounded-lg border border-border/80 bg-card p-3 transition-all hover:shadow-md hover:scale-[1.01] sm:p-4"
                   >
                     <div className="flex items-start gap-2 sm:gap-3">
                       <div
