@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { Search, MoreVertical, Upload } from "lucide-react";
+import FilterDropdown from "@/components/FilterDropdown";
+import { cn } from "@/lib/utils";
 
 const documents = [
   {
@@ -59,6 +62,23 @@ const documents = [
   },
 ];
 
+const officeOptions = [
+  { label: "All offices", value: "all" },
+  { label: "Registrar's Office", value: "Registrar's Office" },
+  { label: "Finance Office", value: "Finance Office" },
+  { label: "Guidance Office", value: "Guidance Office" },
+  { label: "Academic Affairs", value: "Academic Affairs" },
+  { label: "Human Resources", value: "Human Resources" },
+  { label: "Admissions Office", value: "Admissions Office" },
+];
+
+const statusOptions = [
+  { label: "All statuses", value: "all" },
+  { label: "Pending", value: "Pending" },
+  { label: "Approved", value: "Approved" },
+  { label: "Rejected", value: "Rejected" },
+];
+
 const statusStyles = {
   Pending: "bg-yellow-50 text-yellow-700",
   Approved: "bg-green-50 text-green-700",
@@ -66,9 +86,17 @@ const statusStyles = {
 };
 
 export default function Documents() {
+  const [officeFilter, setOfficeFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+
+  const filtered = documents.filter((doc) => {
+    if (officeFilter !== "all" && doc.office !== officeFilter) return false;
+    if (statusFilter !== "all" && doc.status !== statusFilter) return false;
+    return true;
+  });
+
   return (
     <div className="flex flex-col gap-4">
-      {/* Search + filters + upload */}
       <div className="flex items-center gap-3">
         <div className="flex-1 flex items-center gap-2 bg-white border border-black/10 rounded-lg px-3 h-10">
           <Search className="w-4 h-4 text-black/40" strokeWidth={1.75} />
@@ -79,22 +107,19 @@ export default function Documents() {
           />
         </div>
 
-        <select className="bg-white border border-black/10 rounded-lg px-3 h-10 text-sm text-black/70 outline-none">
-          <option>All offices</option>
-          <option>Registrar's Office</option>
-          <option>Finance Office</option>
-          <option>Guidance Office</option>
-          <option>Academic Affairs</option>
-          <option>Human Resources</option>
-          <option>Admissions Office</option>
-        </select>
+        <FilterDropdown
+          label="All offices"
+          options={officeOptions}
+          value={officeFilter}
+          onSelect={setOfficeFilter}
+        />
 
-        <select className="bg-white border border-black/10 rounded-lg px-3 h-10 text-sm text-black/70 outline-none">
-          <option>All statuses</option>
-          <option>Pending</option>
-          <option>Approved</option>
-          <option>Rejected</option>
-        </select>
+        <FilterDropdown
+          label="All statuses"
+          options={statusOptions}
+          value={statusFilter}
+          onSelect={setStatusFilter}
+        />
 
         <button className="flex items-center gap-2 bg-black text-white rounded-lg px-4 h-10 text-sm font-medium hover:bg-neutral-800">
           <Upload className="w-4 h-4" strokeWidth={1.75} />
@@ -102,7 +127,6 @@ export default function Documents() {
         </button>
       </div>
 
-      {/* Table */}
       <div className="bg-white border border-black/10 rounded-xl overflow-hidden">
         <div className="grid grid-cols-[2fr_1.2fr_1fr_0.8fr_40px] gap-4 px-5 py-3 border-b border-black/10">
           <span className="text-xs font-medium text-black/40 tracking-wide">
@@ -121,14 +145,14 @@ export default function Documents() {
         </div>
 
         <div className="flex flex-col divide-y divide-black/5">
-          {documents.map((doc) => (
+          {filtered.map((doc) => (
             <div
               key={doc.name}
               className="grid grid-cols-[2fr_1.2fr_1fr_0.8fr_40px] gap-4 items-center px-5 py-3.5"
             >
               <div className="flex items-center gap-2">
                 <span className="text-green-600 text-sm">▲</span>
-                <span className="text-sm text-blue-700 font-medium">
+                <span className="text-sm text-blue-700 font-medium hover:underline cursor-pointer">
                   {doc.name}
                 </span>
               </div>
@@ -138,7 +162,10 @@ export default function Documents() {
               </div>
               <span className="text-sm text-black/60">{doc.date}</span>
               <span
-                className={`text-xs font-medium px-2 py-1 rounded-full w-fit ${statusStyles[doc.status]}`}
+                className={cn(
+                  "text-xs font-medium px-2 py-1 rounded-full w-fit",
+                  statusStyles[doc.status],
+                )}
               >
                 {doc.status}
               </span>
