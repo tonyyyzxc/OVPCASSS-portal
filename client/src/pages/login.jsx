@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { GoogleLogin } from "@react-oauth/google";
 
 function App() {
@@ -9,6 +9,10 @@ function App() {
   const hiddenGoogleBtn = useRef(null);
 
   const API_URL = import.meta.env.VITE_API_URL;
+
+  useEffect(() => {
+    document.documentElement.classList.remove("dark");
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
