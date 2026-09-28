@@ -1,4 +1,5 @@
-import { Bell, PanelLeftClose, PanelLeftOpen, Sun, Moon } from "lucide-react";
+import { Bell, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { AnimatedThemeToggle } from "@/components/ui/animated-theme-toggle";
 
 export default function TopBar({
   pageTitle,
@@ -37,16 +38,11 @@ export default function TopBar({
       </div>
 
       <div className="flex items-center gap-5">
-        <button
-          onClick={onToggleDarkMode}
-          className="text-black/70 dark:text-white/70 hover:text-black dark:hover:text-white transition-colors"
-        >
-          {darkMode ? (
-            <Sun className="w-5 h-5" strokeWidth={1.75} />
-          ) : (
-            <Moon className="w-5 h-5" strokeWidth={1.75} />
-          )}
-        </button>
+        <AnimatedThemeToggle
+          isDark={darkMode}
+          onToggle={onToggleDarkMode}
+          className="h-auto p-0 border-0 bg-transparent hover:bg-transparent text-black/70 dark:text-white/70"
+        />
         <Bell
           className="w-5 h-5 text-black/70 dark:text-white/70 cursor-pointer"
           strokeWidth={1.75}
