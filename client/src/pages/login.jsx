@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { GoogleLogin } from "@react-oauth/google";
+import WovenBorder from "../components/wovenBorder";
+// import ovpcassLogo from "../assets/825261166_1451869826809889_2710670012101396322_n-removebg-preview.png";
 
 function App() {
   const [email, setEmail] = useState("");
@@ -72,78 +74,25 @@ function App() {
   return (
     <div className="flex min-h-screen">
       {/* Left panel */}
-      <div className="relative hidden flex-1 flex-col justify-center overflow-hidden bg-black px-16 py-12 text-white md:flex">
-        {/* Circle outline - top left */}
-        <span className="absolute left-16 top-16 h-17.5 w-17.5 rounded-full border border-yellow-400" />
-        {/* Square outline */}
-        <span className="absolute left-40 top-32 h-9 w-9 rounded-md bg-black border border-yellow-400" />
-        {/* Filled circle */}
-        <span className="absolute bottom-20 left-24 h-12.5 w-12.5 rounded-full bg-yellow-400" />
+      <div className="relative hidden flex-1 flex-col justify-center overflow-hidden bg-[#050a1e] px-16 py-12 text-white md:flex">
+        <WovenBorder className="absolute top-0 left-0 right-0" />
 
-        {/* Large faint circle - background texture, top right */}
-        <span className="absolute right-10 top-10 h-40 w-40 rounded-full border border-neutral-800" />
-        {/* Rotated square (diamond) */}
-        <span className="absolute right-24 top-52 h-8 w-8 rotate-45 rounded-md border border-yellow-400/50" />
-        {/* Small filled dot */}
-        <span className="absolute right-4 top-1/3 h-3 w-3 rounded-full bg-yellow-400/70" />
-        {/* Rotated square outline - left mid */}
-        <span className="absolute left-6 top-1/2 h-14 w-14 -translate-y-1/2 rotate-12 rounded-md border border-neutral-700" />
-        {/* Large faint circle - bottom right area */}
-        <span className="absolute right-1/3 bottom-10 h-28 w-28 rounded-full border border-neutral-800/70" />
-        {/* Small filled dot - neutral gray */}
-        <span className="absolute left-1/2 bottom-44 h-4 w-4 rounded-full bg-neutral-500" />
-        {/* Rotated square outline - faint yellow */}
-        <span className="absolute right-16 bottom-1/3 h-20 w-20 -rotate-6 rounded-md border border-yellow-400/20" />
-        {/* Tiny dot */}
-        <span className="absolute left-1/3 top-6 h-2 w-2 rounded-full bg-neutral-500" />
-        {/* Small circle outline */}
-        <span className="absolute right-50 bottom-8 h-6 w-6 rounded-full border border-neutral-600" />
-        {/* Tiny yellow dot */}
-        <span className="absolute left-8 top-1/4 h-1.5 w-1.5 rounded-full bg-yellow-400" />
-        {/* Center circle outline */}
-        <span className="absolute left-1/2 top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full border border-neutral-700" />
-        {/* Center-offset diamond */}
-        <span className="absolute left-[46%] top-[58%] h-10 w-10 rotate-45 rounded-md border border-yellow-400/40" />
-        {/* Star - top right, yellow accent */}
-        <Star className="absolute right-12 top-40 h-6 w-6 text-yellow-400/60" />
-        {/* Star - bottom left, neutral */}
-        <Star className="absolute left-1/4 bottom-24 h-4 w-4 rotate-12 text-neutral-600" />
-
-        <svg
-          className="absolute inset-0 h-full w-full"
-          viewBox="0 0 700 900"
-          fill="none"
-          preserveAspectRatio="none"
-        >
-          <path
-            d="M 100 250 C 250 180, 350 320, 500 220 S 650 380, 600 500"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            className="text-yellow-400/30"
-          />
-          <path
-            d="M 60 650 Q 200 600, 300 720 T 550 700"
-            stroke="currentColor"
-            strokeWidth="1"
-            className="text-neutral-700"
-          />
-        </svg>
+        <WovenBorder className="absolute bottom-0 left-0 right-0" />
 
         <p className="mb-3 text-s font-semibold tracking-widest text-yellow-400">
-          BukSU-OVPCASS PORTAL
+          BukSU-OVPCASSS PORTAL
         </p>
-        <h1 className="mb-4 max-w-md text-6xl font-semibold leading-tight">
-          Student affairs, organized
+        <h1 className="mb-4 max-w-md text-4xl font-semibold leading-tight">
+          Office of the Vice President for Culture, Arts, Sports and Student
+          Services
         </h1>
         <p className="max-w-sm text-l6 font-mono leading-relaxed text-neutral-300">
-          The Office of the Student Services plans and manages student programs
-          and activities aimed at broadening opportunities for the physical,
-          social, moral, spiritual and intellectual development of students.
+          We serve. We support. We care.
         </p>
 
         <p className="absolute bottom-8 left-16 text-xs text-neutral-500">
-          © 2026 Bukidnon State University — Office of the VP for Campus Affairs
-          and Student Services. Internal use only.
+          © 2026 Bukidnon State University — Office of the VP for Culture, Arts,
+          Sports and Student Services.
         </p>
       </div>
 
@@ -296,20 +245,6 @@ function EyeOffIcon({ className }) {
     >
       <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a20.3 20.3 0 0 1 5.06-5.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 7 11 7a20.6 20.6 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24" />
       <path d="M1 1l22 22" />
-    </svg>
-  );
-}
-
-function Star({ className }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1"
-    >
-      <path d="M12 2 L14.5 9 L22 9.5 L16 14.5 L18 22 L12 17.5 L6 22 L8 14.5 L2 9.5 L9.5 9 Z" />
     </svg>
   );
 }

@@ -32,7 +32,7 @@ export default function SidebarNav({ activeId, onSelect, onLogout }) {
           <span className="text-yellow-400 font-bold text-xl">O</span>
         </div>
         <div className="flex flex-col leading-tight">
-          <span className="font-semibold text-black text-l">OVPCASS</span>
+          <span className="font-semibold text-black text-l">OVPCASSS</span>
           <span className="font-semibold text-black text-l">PORTAL</span>
         </div>
       </div>
