@@ -23,9 +23,15 @@ export default function TopBar({
           className="p-1 rounded-md text-black/60 dark:text-white/60 hover:bg-black/5 dark:hover:bg-white/10 hover:text-black dark:hover:text-white transition-colors"
         >
           {sidebarOpen ? (
-            <PanelLeftClose className="w-4.5 h-4.5" strokeWidth={1.75} />
+            <PanelLeftClose
+              className="w-4.5 h-4.5 cursor-pointer"
+              strokeWidth={1.75}
+            />
           ) : (
-            <PanelLeftOpen className="w-4.5 h-4.5" strokeWidth={1.75} />
+            <PanelLeftOpen
+              className="w-4.5 h-4.5 cursor-pointer"
+              strokeWidth={1.75}
+            />
           )}
         </button>
         <div className="flex items-center gap-1.5 text-l">
@@ -41,7 +47,7 @@ export default function TopBar({
         <AnimatedThemeToggle
           isDark={darkMode}
           onToggle={onToggleDarkMode}
-          className="h-auto p-0 border-0 bg-transparent hover:bg-transparent text-black/70 dark:text-white/70"
+          className="h-auto p-0 border-0 bg-transparent hover:bg-transparent text-black/70 dark:text-white/70 cursor-pointer"
         />
         <Bell
           className="w-5 h-5 text-black/70 dark:text-white/70 cursor-pointer"

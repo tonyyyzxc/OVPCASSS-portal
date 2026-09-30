@@ -21,7 +21,7 @@ export default function Layout() {
   );
 
   useEffect(() => {
-    document.title = `${titleMap[activeId] || "Dashboard"} | OVPCASS`;
+    document.title = `${titleMap[activeId] || "Dashboard"} | OVPCASSS`;
   }, [activeId]);
 
   useEffect(() => {
