@@ -27,6 +27,7 @@ const userSchema = new mongoose.Schema(
       enum: ["invited", "active"],
       default: "invited",
     },
+    driveRefreshToken: { type: String, select: false },
   },
   { timestamps: true },
 );
