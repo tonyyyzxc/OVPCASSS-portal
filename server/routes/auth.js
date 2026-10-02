@@ -3,6 +3,7 @@ import { verifyGoogleToken } from "../utils/googleAuth.js";
 import { signToken, verifyToken } from "../utils/jwt.js";
 import { hashPassword, comparePassword } from "../utils/passwordHash.js";
 import User from "../models/users.js";
+import { requireAuth } from "../middleware/auth.js";
 
 const router = express.Router();
 
@@ -38,10 +39,13 @@ router.post("/google", async (req, res) => {
     res.json({
       token,
       user: {
+        name: user.name,
+        office: user.office,
         id: user._id,
         email: user.email,
         role: user.role,
         status: user.status,
+        picture: user.picture || payload.picture,
       },
     });
   } catch (err) {
@@ -73,6 +77,9 @@ router.post("/login", async (req, res) => {
     res.json({
       token,
       user: {
+        name: user.name,
+        picture: user.picture,
+        office: user.office,
         id: user._id,
         email: user.email,
         role: user.role,
@@ -82,6 +89,63 @@ router.post("/login", async (req, res) => {
   } catch (err) {
     console.error("Login error:", err);
     res.status(500).json({ error: "Login failed" });
+  }
+});
+
+// POST /api/auth/password  (set or change the logged-in user's password)
+router.post("/password", requireAuth, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!newPassword || newPassword.length < 8) {
+      return res
+        .status(400)
+        .json({ error: "Password must be at least 8 characters" });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    // Only ask for the current password if one is already set
+    if (user.passwordHash) {
+      const ok =
+        currentPassword &&
+        (await comparePassword(currentPassword, user.passwordHash));
+      if (!ok) {
+        return res.status(401).json({ error: "Current password is incorrect" });
+      }
+    }
+
+    user.passwordHash = await hashPassword(newPassword);
+    await user.save();
+    res.json({ message: "Password updated" });
+  } catch (err) {
+    console.error("Password update error:", err);
+    res.status(500).json({ error: "Could not update password" });
+  }
+});
+
+// POST /api/auth/picture  (save the logged-in user's uploaded photo)
+router.post("/picture", requireAuth, async (req, res) => {
+  try {
+    const { picture } = req.body;
+    if (
+      typeof picture !== "string" ||
+      !picture.startsWith("data:image/jpeg;base64,") ||
+      picture.length > 90000
+    ) {
+      return res.status(400).json({ error: "Invalid image" });
+    }
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { picture },
+      { new: true },
+    );
+    if (!user) return res.status(404).json({ error: "User not found" });
+    res.json({ picture: user.picture });
+  } catch (err) {
+    console.error("Picture update error:", err);
+    res.status(500).json({ error: "Could not update picture" });
   }
 });
 
