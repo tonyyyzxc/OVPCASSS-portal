@@ -20,6 +20,14 @@ export default function Layout() {
     () => localStorage.getItem("theme") === "dark",
   );
 
+  const [user] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("user"));
+    } catch {
+      return null;
+    }
+  });
+
   useEffect(() => {
     document.title = `${titleMap[activeId] || "Dashboard"} | OVPCASSS`;
   }, [activeId]);
@@ -49,8 +57,9 @@ export default function Layout() {
       <div className="flex-1 flex flex-col">
         <TopBar
           pageTitle={titleMap[activeId] || "Dashboard"}
-          userName="Maria Cruz"
-          userRole="Evaluator · Registrar's Office"
+          userName={user?.name || user?.email || ""}
+          userRole={[user?.role, user?.office].filter(Boolean).join(" · ")}
+          userPicture={user?.picture}
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((v) => !v)}
           darkMode={darkMode}

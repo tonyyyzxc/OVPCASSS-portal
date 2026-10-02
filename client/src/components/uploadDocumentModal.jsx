@@ -20,6 +20,7 @@ export default function UploadDocumentModal({ isOpen, onClose, onUpload }) {
   const handleSubmit = () => {
     if (!file) return;
     onUpload({
+      file,
       name: file.name,
       office,
       notes,

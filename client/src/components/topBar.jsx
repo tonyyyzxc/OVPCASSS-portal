@@ -5,6 +5,7 @@ export default function TopBar({
   pageTitle,
   userName,
   userRole,
+  userPicture,
   sidebarOpen,
   onToggleSidebar,
   darkMode,
@@ -35,7 +36,7 @@ export default function TopBar({
           )}
         </button>
         <div className="flex items-center gap-1.5 text-l">
-          <span className="text-black/70 dark:text-white/70">OVPCASS</span>
+          <span className="text-black/70 dark:text-white/70">OVPCASSS</span>
           <span className="text-black/30 dark:text-white/30">/</span>
           <span className="font-semibold text-black dark:text-white">
             {pageTitle}
@@ -54,8 +55,19 @@ export default function TopBar({
           strokeWidth={1.75}
         />
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-full bg-yellow-400 flex items-center justify-center">
-            <span className="text-black text-xs font-semibold">{initials}</span>
+          <div className="w-8 h-8 rounded-full bg-yellow-400 flex items-center justify-center overflow-hidden">
+            {userPicture ? (
+              <img
+                src={userPicture}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span className="text-black text-xs font-semibold">
+                {initials}
+              </span>
+            )}
           </div>
           <div className="flex flex-col leading-tight">
             <span className="text-[13px] font-medium text-black dark:text-white">
