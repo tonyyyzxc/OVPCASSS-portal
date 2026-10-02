@@ -58,8 +58,11 @@ export default function Layout() {
         <TopBar
           pageTitle={titleMap[activeId] || "Dashboard"}
           userName={user?.name || user?.email || ""}
+          userEmail={user?.email || ""}
           userRole={[user?.role, user?.office].filter(Boolean).join(" · ")}
+          userRoleOnly={user?.role || ""}
           userPicture={user?.picture}
+          onViewProfile={() => navigate("/settings")}
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((v) => !v)}
           darkMode={darkMode}
