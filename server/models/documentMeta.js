@@ -17,6 +17,10 @@ const documentMetaSchema = new mongoose.Schema(
       enum: ["Pending", "Approved", "Rejected"],
       default: "Pending",
     },
+    // Who made the last approve/reject decision
+    reviewedByName: { type: String, default: "" },
+    reviewedByEmail: { type: String, default: "" },
+    reviewedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

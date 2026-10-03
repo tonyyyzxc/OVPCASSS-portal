@@ -29,7 +29,8 @@ const userSchema = new mongoose.Schema(
     },
     name: { type: String, trim: true, default: "" },
     office: { type: String, trim: true, default: "" },
-    picture: { type: String, default: "" },
+    picture: { type: String, default: "" }, // photo the user uploaded
+    googlePicture: { type: String, default: "" }, // synced from Google login
     driveRefreshToken: { type: String, select: false },
   },
   { timestamps: true },
