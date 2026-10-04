@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 import authRoutes from "./routes/auth.js";
 import driveRoutes from "./routes/route-drive.js";
+import requestRoutes from "./routes/route-requests.js";
 
 dotenv.config();
 
@@ -14,6 +15,7 @@ const MONGODB_URL = process.env.MONGODB_URL;
 app.use(cors());
 app.use(express.json());
 app.use("/api/drive", driveRoutes);
+app.use("/api/requests", requestRoutes);
 
 app.get("/", (req, res) => {
   res.send("Server online!");
