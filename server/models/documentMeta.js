@@ -21,6 +21,15 @@ const documentMetaSchema = new mongoose.Schema(
     reviewedByName: { type: String, default: "" },
     reviewedByEmail: { type: String, default: "" },
     reviewedAt: { type: Date, default: null },
+    // Note the uploader left for reviewers
+    notes: { type: String, default: "" },
+    // Set when this document answers an admin's request
+    requestId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Request",
+      default: null,
+      index: true,
+    },
   },
   { timestamps: true },
 );
