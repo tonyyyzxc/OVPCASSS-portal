@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pencil } from "lucide-react";
+import { Camera, Trash2, Lock, Eye, EyeOff } from "lucide-react";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -38,10 +38,14 @@ export default function Settings() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [show, setShow] = useState({
+    current: false,
+    new: false,
+    confirm: false,
+  });
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [pictureError, setPictureError] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
 
   const token = localStorage.getItem("token");
   const initials = (user.name || user.email || "?")[0].toUpperCase();
@@ -85,7 +89,6 @@ export default function Settings() {
       }
 
       applyPicture(data);
-      setMenuOpen(false);
     } catch (err) {
       console.error(err);
       setPictureError("Could not read that image. Try another file.");
@@ -95,7 +98,6 @@ export default function Settings() {
   };
 
   const handleRemove = async () => {
-    setMenuOpen(false);
     setPictureError("");
 
     try {
@@ -159,150 +161,181 @@ export default function Settings() {
   };
 
   const inputClass =
-    "w-full border border-black/10 dark:border-white/10 rounded-lg px-3 h-10 text-sm mb-4 bg-white dark:bg-neutral-900 text-black dark:text-white outline-none";
+    "w-full border border-black/10 dark:border-white/10 rounded-lg pl-3 pr-10 h-10 text-sm bg-white dark:bg-neutral-900 text-black dark:text-white outline-none focus:border-yellow-400";
   const labelClass =
-    "block text-sm font-medium text-black dark:text-white mb-1";
-  const cardClass =
-    "bg-white dark:bg-neutral-900 border border-black/10 dark:border-white/10 rounded-xl p-6 mb-6";
+    "block text-xs font-medium text-black dark:text-white mb-1.5";
+  const eyeClass =
+    "absolute right-3 top-1/2 -translate-y-1/2 text-black/50 dark:text-white/50 cursor-pointer";
+  const photoButtonClass =
+    "inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-black/10 dark:border-white/10 text-sm cursor-pointer hover:bg-black/5 dark:hover:bg-white/10";
 
   return (
-    <div className="max-w-2xl">
-      <div className={cardClass}>
-        <h1 className="text-lg font-semibold text-black dark:text-white mb-4">
-          Profile
-        </h1>
-
-        <div className="flex flex-col sm:flex-row items-center gap-6">
-          {/* Photo (left, vertically centered) */}
-          <div className="relative shrink-0">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((v) => !v)}
-              className="relative w-24 h-24 rounded-full bg-yellow-400 flex items-center justify-center overflow-hidden cursor-pointer"
-            >
-              {user.picture ? (
-                <img
-                  src={user.picture}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span className="text-black text-3xl font-semibold">
-                  {initials}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMenuOpen((v) => !v)}
-              className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-white dark:bg-neutral-800 border border-black/10 dark:border-white/10 flex items-center justify-center text-black dark:text-white cursor-pointer"
-            >
-              <Pencil className="w-3.5 h-3.5" strokeWidth={1.75} />
-            </button>
-
-            {menuOpen && (
-              <div
-                className="fixed inset-0"
-                onClick={() => setMenuOpen(false)}
+    <div className="max-w-4xl">
+      <div className="bg-white dark:bg-neutral-900 border border-black/10 dark:border-white/10 rounded-xl grid md:grid-cols-[1fr_1.2fr]">
+        {/* Profile (left) */}
+        <div className="flex flex-col items-center text-center p-8 md:border-r border-black/10 dark:border-white/10">
+          <div className="w-28 h-28 rounded-full bg-yellow-400 flex items-center justify-center overflow-hidden ring-1 ring-yellow-400/50 ring-offset-4 ring-offset-white dark:ring-offset-neutral-900">
+            {user.picture ? (
+              <img
+                src={user.picture}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
               />
-            )}
-
-            {menuOpen && (
-              <div className="absolute left-0 top-full mt-2 z-10 w-40 rounded-lg bg-white dark:bg-neutral-900 border border-black/10 dark:border-white/10 shadow-lg py-1 text-sm text-black dark:text-white">
-                <label className="block px-3 py-2 cursor-pointer hover:bg-black/5 dark:hover:bg-white/10">
-                  {hasCustom ? "Change photo" : "Add photo"}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handlePicture}
-                  />
-                </label>
-                {hasCustom && (
-                  <button
-                    type="button"
-                    onClick={handleRemove}
-                    className="block w-full text-left px-3 py-2 text-red-600 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                  >
-                    Remove photo
-                  </button>
-                )}
-              </div>
-            )}
-            {pictureError && (
-              <p className="text-sm text-red-600 mt-2 max-w-40">
-                {pictureError}
-              </p>
+            ) : (
+              <span className="text-black text-4xl font-semibold">
+                {initials}
+              </span>
             )}
           </div>
 
-          {/* Credentials (right) */}
-          <dl className="text-sm text-black dark:text-white">
-            <dt className="text-black/50 dark:text-white/50">Name</dt>
-            <dd className="mb-3">{user.name || "—"}</dd>
-            <dt className="text-black/50 dark:text-white/50">Email</dt>
-            <dd className="mb-3">{user.email}</dd>
-            <dt className="text-black/50 dark:text-white/50">Role</dt>
-            <dd className="mb-3">{user.role}</dd>
-            <dt className="text-black/50 dark:text-white/50">Office</dt>
-            <dd>{user.office || "—"}</dd>
-          </dl>
+          <h1 className="text-lg font-semibold text-black dark:text-white mt-5">
+            {user.name || "—"}
+          </h1>
+          <p className="text-xs text-black/60 dark:text-white/60 mt-1">
+            {user.email}
+          </p>
+
+          <div className="flex gap-2 mt-3">
+            {user.role && (
+              <span className="text-xs px-2 py-0.5 rounded-full border border-black/10 dark:border-white/10 text-black dark:text-white">
+                {user.role}
+              </span>
+            )}
+            {user.office && (
+              <span className="text-xs px-2 py-0.5 rounded-full border border-yellow-400/40 bg-yellow-400/10 text-yellow-600 dark:text-yellow-400">
+                {user.office}
+              </span>
+            )}
+          </div>
+
+          <div className="flex gap-2 mt-5 text-black dark:text-white">
+            <label className={photoButtonClass}>
+              <Camera className="w-4 h-4" strokeWidth={1.75} />
+              {hasCustom ? "Change photo" : "Add photo"}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handlePicture}
+              />
+            </label>
+            {hasCustom && (
+              <button
+                type="button"
+                onClick={handleRemove}
+                className={`${photoButtonClass} text-red-600`}
+              >
+                <Trash2 className="w-4 h-4" strokeWidth={1.75} />
+                Remove photo
+              </button>
+            )}
+          </div>
+
+          {pictureError && (
+            <p className="text-sm text-red-600 mt-3">{pictureError}</p>
+          )}
+
+          <p className="flex items-center gap-1.5 text-xs text-black/50 dark:text-white/50 mt-5">
+            <Lock className="w-3 h-3" strokeWidth={1.75} />
+            Name, email, role and office are set by an admin.
+          </p>
         </div>
 
-        {/* Password (same card) */}
-        <hr className="border-black/10 dark:border-white/10 my-6" />
-        <h2 className="text-lg font-semibold text-black dark:text-white mb-4">
-          Password
-        </h2>
+        {/* Password (right) */}
+        <div className="p-8">
+          <h2 className="text-sm font-semibold text-black dark:text-white mb-5">
+            Password
+          </h2>
 
-        {error && (
-          <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg mb-4">
-            {error}
-          </p>
-        )}
-        {message && (
-          <p className="text-sm text-green-700 bg-green-50 px-3 py-2 rounded-lg mb-4">
-            {message}
-          </p>
-        )}
+          {error && (
+            <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg mb-4">
+              {error}
+            </p>
+          )}
+          {message && (
+            <p className="text-sm text-green-700 bg-green-50 px-3 py-2 rounded-lg mb-4">
+              {message}
+            </p>
+          )}
 
-        <form onSubmit={handleSubmit}>
-          <label className={labelClass}>
-            Current password (leave blank if you've never set one)
-          </label>
-          <input
-            type="password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            className={inputClass}
-          />
+          <form onSubmit={handleSubmit}>
+            <label className={labelClass}>Current password</label>
+            <div className="relative">
+              <input
+                type={show.current ? "text" : "password"}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className={inputClass}
+              />
+              <button
+                type="button"
+                onClick={() => setShow((s) => ({ ...s, current: !s.current }))}
+                className={eyeClass}
+              >
+                {show.current ? (
+                  <EyeOff className="w-4 h-4" strokeWidth={1.75} />
+                ) : (
+                  <Eye className="w-4 h-4" strokeWidth={1.75} />
+                )}
+              </button>
+            </div>
+            <p className="text-xs text-black/50 dark:text-white/50 mt-1.5 mb-4">
+              Leave blank if you have never set one.
+            </p>
 
-          <label className={labelClass}>New password (min. 8 characters)</label>
-          <input
-            type="password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            required
-            className={inputClass}
-          />
+            <label className={labelClass}>New password</label>
+            <div className="relative mb-4">
+              <input
+                type={show.new ? "text" : "password"}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                className={inputClass}
+              />
+              <button
+                type="button"
+                onClick={() => setShow((s) => ({ ...s, new: !s.new }))}
+                className={eyeClass}
+              >
+                {show.new ? (
+                  <EyeOff className="w-4 h-4" strokeWidth={1.75} />
+                ) : (
+                  <Eye className="w-4 h-4" strokeWidth={1.75} />
+                )}
+              </button>
+            </div>
 
-          <label className={labelClass}>Confirm new password</label>
-          <input
-            type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            required
-            className={inputClass}
-          />
+            <label className={labelClass}>Confirm new password</label>
+            <div className="relative mb-5">
+              <input
+                type={show.confirm ? "text" : "password"}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+                className={inputClass}
+              />
+              <button
+                type="button"
+                onClick={() => setShow((s) => ({ ...s, confirm: !s.confirm }))}
+                className={eyeClass}
+              >
+                {show.confirm ? (
+                  <EyeOff className="w-4 h-4" strokeWidth={1.75} />
+                ) : (
+                  <Eye className="w-4 h-4" strokeWidth={1.75} />
+                )}
+              </button>
+            </div>
 
-          <button
-            type="submit"
-            className="bg-black text-white text-sm font-medium h-10 px-4 rounded-lg hover:bg-neutral-800"
-          >
-            Save password
-          </button>
-        </form>
+            <button
+              type="submit"
+              className="bg-yellow-400 text-black text-sm font-medium h-10 px-4 rounded-lg hover:bg-yellow-300 cursor-pointer"
+            >
+              Save password
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );
