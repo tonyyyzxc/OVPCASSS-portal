@@ -1,18 +1,25 @@
 import { useState } from "react";
 import { X, UploadCloud } from "lucide-react";
 
-const officeOptions = [
-  "Registrar's Office",
-  "Finance Office",
-  "Guidance Office",
-  "Academic Affairs",
-  "Human Resources",
-  "Admissions Office",
-];
+// The office comes from the logged-in account; it can't be chosen here.
+// (The server enforces the same rule, so this is display only.)
+const getUserOffice = () => {
+  try {
+    return JSON.parse(localStorage.getItem("user"))?.office?.trim() || "";
+  } catch {
+    return "";
+  }
+};
 
-export default function UploadDocumentModal({ isOpen, onClose, onUpload }) {
+export default function UploadDocumentModal({
+  isOpen,
+  onClose,
+  onUpload,
+  requestTitle,
+  requestNote,
+}) {
   const [file, setFile] = useState(null);
-  const [office, setOffice] = useState(officeOptions[0]);
+  const office = getUserOffice() || "Unassigned";
   const [notes, setNotes] = useState("");
 
   if (!isOpen) return null;
@@ -51,6 +58,22 @@ export default function UploadDocumentModal({ isOpen, onClose, onUpload }) {
           </button>
         </div>
 
+        {requestTitle && (
+          <div className="mb-4">
+            <p className="text-sm text-black/60 dark:text-white/60">
+              Requested:{" "}
+              <span className="font-medium text-black dark:text-white">
+                {requestTitle}
+              </span>
+            </p>
+            {requestNote && (
+              <p className="text-sm text-black/60 dark:text-white/60 mt-1 whitespace-pre-wrap break-words">
+                {requestNote}
+              </p>
+            )}
+          </div>
+        )}
+
         <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-black/15 dark:border-white/15 rounded-lg py-8 mb-4 cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
           <UploadCloud
             className="w-6 h-6 text-black/40 dark:text-white/40"
@@ -69,17 +92,12 @@ export default function UploadDocumentModal({ isOpen, onClose, onUpload }) {
         <label className="block text-sm font-medium text-black dark:text-white mb-1">
           Office
         </label>
-        <select
-          value={office}
-          onChange={(e) => setOffice(e.target.value)}
-          className="w-full border border-black/10 dark:border-white/10 rounded-lg px-3 h-10 text-sm mb-4 bg-white dark:bg-neutral-900 text-black dark:text-white outline-none"
-        >
-          {officeOptions.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </select>
+        <div className="w-full border border-black/10 dark:border-white/10 rounded-lg px-3 h-10 text-sm flex items-center bg-black/5 dark:bg-white/5 text-black dark:text-white">
+          {office}
+        </div>
+        <p className="text-xs text-black/50 dark:text-white/50 mt-1 mb-4">
+          Documents are filed under your own office.
+        </p>
 
         <label className="block text-sm font-medium text-black dark:text-white mb-1">
           Notes (optional)
@@ -87,6 +105,7 @@ export default function UploadDocumentModal({ isOpen, onClose, onUpload }) {
         <textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
+          maxLength={1000}
           rows={2}
           className="w-full border border-black/10 dark:border-white/10 rounded-lg px-3 py-2 text-sm mb-6 bg-white dark:bg-neutral-900 text-black dark:text-white outline-none resize-none"
           placeholder="Anything reviewers should know"
