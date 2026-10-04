@@ -7,6 +7,9 @@ import { requireAuth } from "../middleware/auth.js";
 
 const router = express.Router();
 
+// Uploaded photo wins; otherwise fall back to the Google photo.
+const displayPicture = (u) => u.picture || u.googlePicture || "";
+
 // POST /api/auth/google
 router.post("/google", async (req, res) => {
   try {
@@ -31,6 +34,13 @@ router.post("/google", async (req, res) => {
       await user.save();
     }
 
+    // Keep the Google photo in its own field so removing an uploaded photo
+    // can fall back to it without the two overwriting each other.
+    if (payload.picture && user.googlePicture !== payload.picture) {
+      user.googlePicture = payload.picture;
+      await user.save();
+    }
+
     const token = signToken(
       { id: user._id, email: user.email, role: user.role },
       "7d",
@@ -45,7 +55,8 @@ router.post("/google", async (req, res) => {
         email: user.email,
         role: user.role,
         status: user.status,
-        picture: user.picture || payload.picture,
+        picture: displayPicture(user),
+        hasCustomPicture: !!user.picture,
       },
     });
   } catch (err) {
@@ -78,7 +89,8 @@ router.post("/login", async (req, res) => {
       token,
       user: {
         name: user.name,
-        picture: user.picture,
+        picture: displayPicture(user),
+        hasCustomPicture: !!user.picture,
         office: user.office,
         id: user._id,
         email: user.email,
@@ -129,10 +141,15 @@ router.post("/password", requireAuth, async (req, res) => {
 router.post("/picture", requireAuth, async (req, res) => {
   try {
     const { picture } = req.body;
+
+    // An empty string means "remove my photo"
+    const isRemoval = picture === "";
+
     if (
-      typeof picture !== "string" ||
-      !picture.startsWith("data:image/jpeg;base64,") ||
-      picture.length > 90000
+      !isRemoval &&
+      (typeof picture !== "string" ||
+        !picture.startsWith("data:image/jpeg;base64,") ||
+        picture.length > 90000)
     ) {
       return res.status(400).json({ error: "Invalid image" });
     }
@@ -142,7 +159,10 @@ router.post("/picture", requireAuth, async (req, res) => {
       { new: true },
     );
     if (!user) return res.status(404).json({ error: "User not found" });
-    res.json({ picture: user.picture });
+    res.json({
+      picture: displayPicture(user),
+      hasCustomPicture: !!user.picture,
+    });
   } catch (err) {
     console.error("Picture update error:", err);
     res.status(500).json({ error: "Could not update picture" });
