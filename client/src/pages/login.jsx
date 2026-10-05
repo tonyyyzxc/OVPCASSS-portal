@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { GoogleLogin } from "@react-oauth/google";
 import WovenBorder from "../components/wovenBorder";
 // import ovpcassLogo from "../assets/825261166_1451869826809889_2710670012101396322_n-removebg-preview.png";
+import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 
 function App() {
   const [email, setEmail] = useState("");
@@ -75,9 +76,9 @@ function App() {
     <div className="flex min-h-screen">
       {/* Left panel */}
       <div className="relative hidden flex-1 flex-col justify-center overflow-hidden bg-[#050a1e] px-16 py-12 text-white md:flex">
-        <WovenBorder className="absolute top-0 left-0 right-0" />
+        {/* <WovenBorder className="absolute top-0 left-0 right-0" />
 
-        <WovenBorder className="absolute bottom-0 left-0 right-0" />
+        <WovenBorder className="absolute bottom-0 left-0 right-0" /> */}
 
         <p className="mb-3 text-s font-semibold tracking-widest text-yellow-400">
           BukSU-OVPCASSS PORTAL
@@ -116,15 +117,18 @@ function App() {
             >
               Email
             </label>
-            <input
-              id="email"
-              type="email"
-              placeholder="name@university.edu.ph"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="mb-4 h-10.5 w-full rounded-lg border border-neutral-500 px-3.5 text-sm outline-none focus:border-yellow-400 focus:ring-1 focus:ring-yellow-400"
-            />
+            <div className="relative mb-4">
+              <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-600" />
+              <input
+                id="email"
+                type="email"
+                placeholder="name@university.edu.ph"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="h-10.5 w-full rounded-lg border border-neutral-500 pl-10 pr-3.5 text-sm outline-none focus:border-yellow-400 focus:ring-1 focus:ring-yellow-400"
+              />
+            </div>
 
             <label
               htmlFor="password"
@@ -133,6 +137,7 @@ function App() {
               Password
             </label>
             <div className="relative mb-5">
+              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-600" />
               <input
                 id="password"
                 type={showPassword ? "text" : "password"}
@@ -140,7 +145,7 @@ function App() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="h-10.5 w-full rounded-lg border border-neutral-500 px-3.5 pr-14 text-sm outline-none focus:border-yellow-400 focus:ring-1 focus:ring-yellow-400"
+                className="h-10.5 w-full rounded-lg border border-neutral-500 pl-10 pr-14 text-sm outline-none focus:border-yellow-400 focus:ring-1 focus:ring-yellow-400"
               />
               <button
                 type="button"
@@ -149,9 +154,9 @@ function App() {
                 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-600"
               >
                 {showPassword ? (
-                  <EyeOffIcon className="h-4 w-4" />
+                  <EyeOff className="h-4 w-4" />
                 ) : (
-                  <EyeIcon className="h-4 w-4" />
+                  <Eye className="h-4 w-4" />
                 )}
               </button>
             </div>
@@ -175,7 +180,7 @@ function App() {
 
           <div className="mb-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-neutral-200" />
-            <p className="text-xs text-neutral-600">Or</p>
+            <p className="text-xs text-neutral-600">Or continue with</p>
             <span className="h-px flex-1 bg-neutral-200" />
           </div>
 
@@ -185,7 +190,7 @@ function App() {
             className="mb-6 flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-neutral-400 text-sm font-medium text-black hover:bg-neutral-50"
           >
             <GoogleIcon />
-            Continue with Google
+            Google
           </button>
 
           <div
