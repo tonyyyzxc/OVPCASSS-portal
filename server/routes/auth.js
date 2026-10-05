@@ -28,18 +28,28 @@ router.post("/google", async (req, res) => {
       });
     }
 
+    let changed = false;
+
     if (!user.googleId) {
       user.googleId = payload.sub;
       user.status = "active";
-      await user.save();
+      changed = true;
+    }
+
+    // Fill the name from Google only if an admin hasn't set one.
+    if (!user.name && payload.name) {
+      user.name = payload.name;
+      changed = true;
     }
 
     // Keep the Google photo in its own field so removing an uploaded photo
     // can fall back to it without the two overwriting each other.
     if (payload.picture && user.googlePicture !== payload.picture) {
       user.googlePicture = payload.picture;
-      await user.save();
+      changed = true;
     }
+
+    if (changed) await user.save();
 
     const token = signToken(
       { id: user._id, email: user.email, role: user.role },
