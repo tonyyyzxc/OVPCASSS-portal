@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 import authRoutes from "./routes/auth.js";
 import driveRoutes from "./routes/route-drive.js";
 import requestRoutes from "./routes/route-requests.js";
+import usersRoutes from "./routes/route-users.js";
 
 dotenv.config();
 
@@ -16,6 +17,7 @@ app.use(cors());
 app.use(express.json());
 app.use("/api/drive", driveRoutes);
 app.use("/api/requests", requestRoutes);
+app.use("/api/users", usersRoutes);
 
 app.get("/", (req, res) => {
   res.send("Server online!");
