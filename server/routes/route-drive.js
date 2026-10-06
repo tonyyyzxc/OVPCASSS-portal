@@ -66,7 +66,7 @@ const folderCache = new Map(); // shared owner id -> { root, Pending, Approved, 
 // "Shared" files live in a folder in ONE designated account's Drive (the owner),
 // because service accounts have no storage quota on regular Drives.
 // That user must have connected their Drive in the portal at least once.
-async function sharedDrive() {
+export async function sharedDrive() {
   const email = process.env.SHARED_OWNER_EMAIL?.trim();
   if (!email) throw new Error("SHARED_OWNER_EMAIL is not set in server/.env");
 
