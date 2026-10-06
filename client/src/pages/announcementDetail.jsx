@@ -1,0 +1,207 @@
+import { useState, useEffect } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Megaphone, FileText, Download, Trash2 } from "lucide-react";
+
+const API_URL = import.meta.env.VITE_API_URL;
+
+const authHeaders = () => ({
+  Authorization: `Bearer ${localStorage.getItem("token")}`,
+});
+
+// Only these open in a new tab. Anything else (Word, Excel, and especially
+// HTML/SVG, which could run scripts) is downloaded instead.
+const PREVIEW_EXT = /\.(pdf|txt|png|jpe?g|gif|webp)$/i;
+const PREVIEW_TYPES = [
+  "application/pdf",
+  "text/plain",
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+];
+
+const extensionOf = (name) =>
+  name.includes(".") ? name.split(".").pop().toLowerCase() : "file";
+
+export default function AnnouncementDetail() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [announcement, setAnnouncement] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const res = await fetch(`${API_URL}/api/announcements/${id}`, {
+          headers: authHeaders(),
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Could not load");
+        setAnnouncement(data);
+        setError("");
+      } catch (err) {
+        if (err.name !== "AbortError")
+          setError(err.message || "Could not load announcement");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    })();
+    return () => controller.abort();
+  }, [id]);
+
+  const getBlob = async (file) => {
+    const res = await fetch(
+      `${API_URL}/api/announcements/${id}/files/${file.id}`,
+      { headers: authHeaders() },
+    );
+    if (!res.ok) throw new Error();
+    return res.blob();
+  };
+
+  const saveBlob = (blob, name) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const download = async (file) => {
+    try {
+      saveBlob(await getBlob(file), file.name);
+    } catch {
+      setError("Could not download file");
+    }
+  };
+
+  // Opens the file in a new tab when the browser can show it, otherwise downloads it.
+  // The tab is opened first, straight from the click, so pop-up blockers allow it.
+  const open = async (file) => {
+    const tab = PREVIEW_EXT.test(file.name) ? window.open("", "_blank") : null;
+    try {
+      const blob = await getBlob(file);
+      if (tab && PREVIEW_TYPES.includes(blob.type.split(";")[0])) {
+        tab.location.href = URL.createObjectURL(blob);
+        return;
+      }
+      tab?.close();
+      saveBlob(blob, file.name);
+    } catch {
+      tab?.close();
+      setError("Could not open file");
+    }
+  };
+
+  const remove = async () => {
+    if (!window.confirm("Delete this announcement and its files?")) return;
+    try {
+      const res = await fetch(`${API_URL}/api/announcements/${id}`, {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not delete");
+      navigate("/announcements");
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4 w-full">
+      <button
+        onClick={() => navigate("/announcements")}
+        className="flex items-center gap-1.5 text-sm text-black/60 hover:text-black w-fit"
+      >
+        <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
+        Back to announcements
+      </button>
+
+      {loading && <p className="text-sm text-black/50">Loading...</p>}
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
+      {announcement && (
+        <div className="bg-white border border-black/10 rounded-xl p-8 w-full">
+          <div className="flex items-start gap-5">
+            <div className="w-12 h-12 rounded-full bg-yellow-50 text-yellow-700 flex items-center justify-center shrink-0">
+              <Megaphone className="w-6 h-6" strokeWidth={1.75} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <h2 className="text-3xl font-normal text-black break-words">
+                {announcement.title}
+              </h2>
+              <p className="text-sm text-black/60 mt-2">
+                {announcement.postedBy}
+                {announcement.office ? ` (${announcement.office})` : ""} •{" "}
+                {announcement.date}
+              </p>
+            </div>
+            {announcement.canDelete && (
+              <button
+                onClick={remove}
+                className="flex items-center gap-1.5 border border-black/10 text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-black/5 shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                Delete
+              </button>
+            )}
+          </div>
+
+          <div className="border-t border-black/10 my-6" />
+
+          <p className="text-base text-black leading-relaxed whitespace-pre-line break-words">
+            {announcement.body}
+          </p>
+
+          {announcement.files.length > 0 && (
+            <div className="mt-8">
+              <p className="text-sm font-medium text-black mb-3">Attachments</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {announcement.files.map((f) => (
+                  <div
+                    key={f.id}
+                    className="flex items-stretch border border-black/10 rounded-lg overflow-hidden"
+                  >
+                    <button
+                      onClick={() => open(f)}
+                      className="flex flex-1 min-w-0 items-center gap-3 p-3 text-left hover:bg-black/5"
+                    >
+                      <div className="w-10 h-10 rounded-md bg-black/5 flex items-center justify-center shrink-0">
+                        <FileText
+                          className="w-5 h-5 text-black/60"
+                          strokeWidth={1.75}
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-black truncate">
+                          {f.name}
+                        </p>
+                        <p className="text-xs text-black/50">
+                          {extensionOf(f.name)}
+                        </p>
+                      </div>
+                    </button>
+                    <button
+                      onClick={() => download(f)}
+                      aria-label={`Download ${f.name}`}
+                      className="px-3 border-l border-black/10 hover:bg-black/5 flex items-center"
+                    >
+                      <Download
+                        className="w-4 h-4 text-black/60"
+                        strokeWidth={1.75}
+                      />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
