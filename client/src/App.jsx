@@ -7,6 +7,7 @@ import Schedule from "./pages/schedule";
 import Announcements from "./pages/announcements";
 import Settings from "./pages/settings";
 import DocumentDetail from "./pages/documentDetail";
+import AnnouncementDetail from "./pages/announcementDetail";
 
 function App() {
   return (
@@ -20,6 +21,7 @@ function App() {
           <Route path="/announcements" element={<Announcements />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/documents/:id" element={<DocumentDetail />} />
+          <Route path="/announcements/:id" element={<AnnouncementDetail />} />
         </Route>
       </Routes>
     </BrowserRouter>
