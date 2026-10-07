@@ -1,6 +1,16 @@
 import { useState, useEffect } from "react";
+import Markdown from "react-markdown";
+import remarkBreaks from "remark-breaks";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Megaphone, FileText, Download, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Megaphone,
+  FileText,
+  Download,
+  Trash2,
+  Pin,
+  PinOff,
+} from "lucide-react";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -96,6 +106,22 @@ export default function AnnouncementDetail() {
     }
   };
 
+  const togglePin = async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/announcements/${id}/pin`, {
+        method: "PATCH",
+        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify({ pinned: !announcement.pinned }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not update pin");
+      setAnnouncement((prev) => ({ ...prev, ...data }));
+      setError("");
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const remove = async () => {
     if (!window.confirm("Delete this announcement and its files?")) return;
     try {
@@ -131,7 +157,7 @@ export default function AnnouncementDetail() {
               <Megaphone className="w-6 h-6" strokeWidth={1.75} />
             </div>
             <div className="flex-1 min-w-0">
-              <h2 className="text-3xl font-normal text-black break-words">
+              <h2 className="text-3xl font-normal text-black wrap-break-word">
                 {announcement.title}
               </h2>
               <p className="text-sm text-black/60 mt-2">
@@ -140,22 +166,39 @@ export default function AnnouncementDetail() {
                 {announcement.date}
               </p>
             </div>
-            {announcement.canDelete && (
-              <button
-                onClick={remove}
-                className="flex items-center gap-1.5 border border-black/10 text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-black/5 shrink-0"
-              >
-                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                Delete
-              </button>
-            )}
+            <div className="flex gap-2 shrink-0">
+              {announcement.canPin && (
+                <button
+                  onClick={togglePin}
+                  className="flex items-center gap-1.5 border border-black/10 text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-black/5"
+                >
+                  {announcement.pinned ? (
+                    <PinOff className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  ) : (
+                    <Pin className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  )}
+                  {announcement.pinned ? "Unpin" : "Pin"}
+                </button>
+              )}
+              {announcement.canDelete && (
+                <button
+                  onClick={remove}
+                  className="flex items-center gap-1.5 border border-black/10 text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-black/5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  Delete
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="border-t border-black/10 my-6" />
 
-          <p className="text-base text-black leading-relaxed whitespace-pre-line break-words">
-            {announcement.body}
-          </p>
+          <div className="text-base text-black leading-relaxed wrap-break-word [&_strong]:font-semibold [&_em]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_p+p]:mt-3 [&_p+ul]:mt-3 [&_ul+p]:mt-3">
+            <Markdown remarkPlugins={[remarkBreaks]}>
+              {announcement.body}
+            </Markdown>
+          </div>
 
           {announcement.files.length > 0 && (
             <div className="mt-8">

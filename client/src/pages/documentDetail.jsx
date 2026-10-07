@@ -53,10 +53,12 @@ const toolButton =
   "flex items-center gap-1.5 border border-black/10 text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-black/5";
 
 // Profile photo, or the person's initials if they have none (or it fails to load).
-function Avatar({ name, src }) {
+function Avatar({ name, src, small }) {
   const [failed, setFailed] = useState(false);
   return (
-    <div className="w-8 h-8 rounded-full bg-black/5 flex items-center justify-center text-xs font-semibold text-black/70 shrink-0 overflow-hidden">
+    <div
+      className={`${small ? "w-5 h-5 text-[10px]" : "w-8 h-8 text-xs"} rounded-full bg-black/5 flex items-center justify-center font-semibold text-black/70 shrink-0 overflow-hidden`}
+    >
       {src && !failed ? (
         <img
           src={src}
@@ -87,6 +89,7 @@ export default function DocumentDetail() {
     state: "loading",
     url: "",
     isImage: false,
+    docId: "",
   });
 
   const [comments, setComments] = useState([]);
@@ -147,16 +150,16 @@ export default function DocumentDetail() {
   // Load the preview file (PDF / image / text, or Office converted to PDF)
   const docId = doc?.id;
   const previewKind = doc?.previewKind;
+  const currentPreview = preview.docId === docId
+    ? preview
+    : { state: "loading", url: "", isImage: false };
+  const previewState = previewKind === "none" ? "none" : currentPreview.state;
   useEffect(() => {
     if (!docId) return;
-    if (previewKind === "none") {
-      setPreview({ state: "none", url: "", isImage: false });
-      return;
-    }
+    if (previewKind === "none") return;
 
     const controller = new AbortController();
     let objectUrl = "";
-    setPreview({ state: "loading", url: "", isImage: false });
 
     (async () => {
       try {
@@ -171,11 +174,12 @@ export default function DocumentDetail() {
           state: "ready",
           url: objectUrl,
           isImage: blob.type.startsWith("image/"),
+          docId,
         });
       } catch (err) {
         if (err.name === "AbortError") return;
         console.error(err);
-        setPreview({ state: "error", url: "", isImage: false });
+        setPreview({ state: "error", url: "", isImage: false, docId });
       }
     })();
 
@@ -305,14 +309,30 @@ export default function DocumentDetail() {
           <div className="bg-white border border-black/10 rounded-xl p-5">
             <div className="flex items-start gap-3">
               <span className="text-green-600 text-lg mt-0.5">▲</span>
-              <div className="min-w-0">
-                <p className="font-semibold text-black break-words">
-                  {doc.name}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="font-semibold text-black wrap-break-word min-w-0">
+                    {doc.name}
+                  </p>
+                  <span className="text-sm text-black/50 shrink-0">
+                    {doc.date}
+                  </span>
+                </div>
+                <p className="text-sm text-black/50 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  <span>Uploaded by</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Avatar
+                      small
+                      name={doc.uploader}
+                      src={doc.uploaderPicture}
+                    />
+                    {doc.uploader}
+                  </span>
+                  <span className="text-xs bg-black/5 text-black/50 px-1.5 py-0.5 rounded">
+                    {doc.office}
+                  </span>
                 </p>
-                <p className="text-sm text-black/50 mt-1">
-                  Office · {doc.office} &nbsp;·&nbsp; Uploaded by ·{" "}
-                  {doc.uploader} &nbsp;·&nbsp; Date · {doc.date}
-                </p>
+
                 <span
                   className={`inline-block text-xs font-medium px-2 py-1 rounded-full mt-3 ${statusStyles[doc.status] ?? ""}`}
                 >
@@ -330,7 +350,7 @@ export default function DocumentDetail() {
                   {doc.request.title}
                 </p>
                 {doc.request.note && (
-                  <p className="text-sm text-black/70 whitespace-pre-wrap break-words mt-0.5">
+                  <p className="text-sm text-black/70 whitespace-pre-wrap wrap-break-word mt-0.5">
                     {doc.request.note}
                   </p>
                 )}
@@ -342,7 +362,7 @@ export default function DocumentDetail() {
                 Note from uploader
               </p>
               {doc.notes ? (
-                <p className="text-sm text-black/70 whitespace-pre-wrap break-words">
+                <p className="text-sm text-black/70 whitespace-pre-wrap wrap-break-word">
                   {doc.notes}
                 </p>
               ) : (
@@ -355,9 +375,9 @@ export default function DocumentDetail() {
             <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-black/10">
               <span className="text-sm font-medium text-black">Preview</span>
               <div className="flex items-center gap-2 shrink-0">
-                {preview.state === "ready" && (
+                {previewState === "ready" && (
                   <a
-                    href={preview.url}
+                    href={currentPreview.url}
                     target="_blank"
                     rel="noreferrer"
                     className={toolButton}
@@ -379,7 +399,7 @@ export default function DocumentDetail() {
             </div>
 
             <div className="h-[70vh] flex items-center justify-center bg-black/2">
-              {preview.state === "loading" && (
+              {previewState === "loading" && (
                 <div className="flex flex-col items-center gap-3 text-sm text-black/40">
                   <div className="w-6 h-6 rounded-full border-2 border-black/20 border-t-black/60 animate-spin" />
                   {doc.previewKind === "convert"
@@ -388,26 +408,26 @@ export default function DocumentDetail() {
                 </div>
               )}
 
-              {preview.state === "ready" &&
-                (preview.isImage ? (
+              {previewState === "ready" &&
+                (currentPreview.isImage ? (
                   <img
-                    src={preview.url}
+                    src={currentPreview.url}
                     alt={doc.name}
                     className="max-w-full max-h-full object-contain"
                   />
                 ) : (
                   <iframe
-                    src={preview.url}
+                    src={currentPreview.url}
                     title={doc.name}
                     className="w-full h-full border-0"
                   />
                 ))}
 
-              {(preview.state === "none" || preview.state === "error") && (
+              {(previewState === "none" || previewState === "error") && (
                 <div className="flex flex-col items-center text-center px-6">
                   <div className="w-10 h-12 border-2 border-black/20 rounded-sm mb-4" />
                   <p className="text-sm text-black/40">
-                    {preview.state === "error"
+                    {previewState === "error"
                       ? "Couldn't load the preview. Open the file in Google Drive instead."
                       : "No preview for this file type. Open the file in Google Drive to view it."}
                   </p>
@@ -415,7 +435,7 @@ export default function DocumentDetail() {
               )}
             </div>
 
-            {doc.previewKind === "convert" && preview.state === "ready" && (
+            {doc.previewKind === "convert" && previewState === "ready" && (
               <p className="text-xs text-black/40 px-4 py-2 border-t border-black/10">
                 This preview is converted to PDF, so the layout may differ
                 slightly from the original file.
@@ -484,8 +504,10 @@ export default function DocumentDetail() {
               )}
               {comments.map((c) => (
                 <div key={c.id} className="flex items-start gap-3">
-                  <Avatar name={c.name} src={pictures[c.authorId]} />
-                  <div className="flex-1 min-w-0 bg-black/2 rounded-lg px-3 py-2">
+                  <div className="mt-2">
+                    <Avatar name={c.name} src={pictures[c.authorId]} />
+                  </div>
+                  <div className="flex-1 min-w-0 bg-black/2 rounded-lg pr-3 py-2">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                       <span className="text-sm font-medium text-black">
                         {c.name}
@@ -511,7 +533,7 @@ export default function DocumentDetail() {
                         </button>
                       )}
                     </div>
-                    <p className="text-sm text-black/70 whitespace-pre-wrap break-words">
+                    <p className="text-sm text-black/70 whitespace-pre-wrap wrap-break-word">
                       {c.text}
                     </p>
                   </div>
