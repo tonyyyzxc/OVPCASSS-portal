@@ -12,6 +12,7 @@ import { sharedDrive } from "./route-drive.js";
 const router = express.Router();
 
 const MAX_FILES = 5;
+const MAX_PINNED = 3;
 
 // Files are held in memory just long enough to be written to MongoDB.
 const upload = multer({
@@ -69,6 +70,12 @@ const currentUser = (req) =>
   User.findById(uid(req)).select("name email office role");
 const isAdmin = (user) => user?.role === "admin";
 
+// What the current user may do with an announcement.
+const rights = (a, me, req) => ({
+  canPin: isAdmin(me),
+  canDelete: isAdmin(me) || String(a.createdBy) === String(uid(req)),
+});
+
 const fmtDate = (iso) =>
   new Date(iso).toLocaleDateString("en-US", {
     month: "short",
@@ -84,6 +91,8 @@ const toRow = (a) => ({
   postedBy: a.createdByName,
   date: fmtDate(a.createdAt),
   fileCount: a.files.length,
+  pinned: a.pinned,
+  pinnedBy: a.pinnedBy,
 });
 
 function sendError(res, err, message) {
@@ -99,7 +108,8 @@ function sendError(res, err, message) {
 router.get("/", requireAuth, async (req, res) => {
   try {
     const items = await Announcement.find().sort({ createdAt: -1 });
-    res.json(items.map(toRow));
+    const me = await currentUser(req);
+    res.json(items.map((a) => ({ ...toRow(a), ...rights(a, me, req) })));
   } catch (err) {
     sendError(res, err, "Could not load announcements");
   }
@@ -119,7 +129,9 @@ router.post("/", requireAuth, uploadFiles, async (req, res) => {
 
     const me = await currentUser(req);
     if (!me)
-      return res.status(401).json({ error: "Authenticated user was not found" });
+      return res
+        .status(401)
+        .json({ error: "Authenticated user was not found" });
 
     const files = [];
     for (const f of req.files || []) {
@@ -136,7 +148,9 @@ router.post("/", requireAuth, uploadFiles, async (req, res) => {
       createdByName: me.name || me.email,
       files,
     });
-    res.status(201).json(toRow(announcement));
+    res
+      .status(201)
+      .json({ ...toRow(announcement), ...rights(announcement, me, req) });
   } catch (err) {
     await Promise.all(savedIds.map(deleteFromDb)); // no orphaned files
     sendError(res, err, "Could not post announcement");
@@ -159,6 +173,7 @@ router.get("/:id", requireAuth, async (req, res) => {
         mimeType: f.mimeType,
       })),
       canDelete: isAdmin(me) || String(a.createdBy) === String(uid(req)),
+      canPin: isAdmin(me),
     });
   } catch (err) {
     sendError(res, err, "Could not load announcement");
@@ -232,6 +247,39 @@ router.get("/:id/files/:fileId/preview", requireAuth, async (req, res) => {
         .deleteFile(d, tempId)
         .catch((e) => console.error("Preview cleanup failed:", e.message));
     }
+  }
+});
+
+// Admin only. Pins or unpins an announcement (up to MAX_PINNED pinned at once).
+router.patch("/:id/pin", requireAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id))
+      return res.status(404).json({ error: "Announcement not found" });
+
+    const me = await currentUser(req);
+    if (!isAdmin(me))
+      return res
+        .status(403)
+        .json({ error: "Only an admin can pin announcements" });
+
+    const a = await Announcement.findById(req.params.id);
+    if (!a) return res.status(404).json({ error: "Announcement not found" });
+
+    const pinned = req.body.pinned === true;
+    if (pinned && !a.pinned) {
+      const count = await Announcement.countDocuments({ pinned: true });
+      if (count >= MAX_PINNED)
+        return res.status(400).json({
+          error: `You can pin up to ${MAX_PINNED} announcements. Unpin one first.`,
+        });
+    }
+
+    a.pinned = pinned;
+    a.pinnedBy = pinned ? me.name || me.email : "";
+    await a.save();
+    res.json({ pinned: a.pinned, pinnedBy: a.pinnedBy });
+  } catch (err) {
+    sendError(res, err, "Could not update pin");
   }
 });
 
