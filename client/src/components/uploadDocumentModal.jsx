@@ -67,7 +67,7 @@ export default function UploadDocumentModal({
               </span>
             </p>
             {requestNote && (
-              <p className="text-sm text-black/60 dark:text-white/60 mt-1 whitespace-pre-wrap break-words">
+              <p className="text-sm text-black/60 dark:text-white/60 mt-1 whitespace-pre-wrap wrap-break-word">
                 {requestNote}
               </p>
             )}
