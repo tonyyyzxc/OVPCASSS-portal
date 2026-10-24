@@ -16,6 +16,8 @@ import FilterDropdown from "@/components/FilterDropdown";
 import UploadDocumentModal from "@/components/uploadDocumentModal";
 import RequestDocumentModal from "@/components/requestDocumentModal";
 import { cn } from "@/lib/utils";
+import { AnimatePresence, MotionConfig } from "motion/react";
+import { Skeleton, StreakBar } from "../components/loading";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -140,7 +142,7 @@ export default function Documents() {
   // The request an upload is answering (null for a normal upload)
   const [uploadRequest, setUploadRequest] = useState(null);
   const [requests, setRequests] = useState([]);
-  const [requestsLoading, setRequestsLoading] = useState(false);
+  const [requestsLoading, setRequestsLoading] = useState(true);
   // Offices (with their accounts) the admin can send a request to
   const [requestOffices, setRequestOffices] = useState([]);
 
@@ -173,11 +175,8 @@ export default function Documents() {
     setActiveTab(tab);
     setError("");
     if (tab === "shared") {
-      setIsLoading(true);
-      setDocs([]);
       setSharedNeedsConnect(false);
     }
-    if (tab === "requests") setRequestsLoading(true);
   };
 
   useEffect(() => {
@@ -419,7 +418,9 @@ export default function Documents() {
   });
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="flex flex-col gap-4">
+      {isLoading && <p role="status" className="sr-only">Loading...</p>}
       {/* Tabs */}
       <div className="flex items-center gap-1 bg-black/5 rounded-lg p-1 w-fit">
         <button
@@ -509,9 +510,7 @@ export default function Documents() {
 
             <div className="flex flex-col divide-y divide-black/5">
               {requestsLoading ? (
-                <div className="py-10 text-center text-sm text-black/40">
-                  Loading...
-                </div>
+                Array.from({ length: 5 }, (_, index) => <div key={index} className={cn("grid gap-4 items-center px-5 py-3.5", requestGrid)}><Skeleton className="h-5 w-3/4" />{isAdmin && <Skeleton className="h-5 w-2/3" />}<Skeleton className="h-5 w-2/3" /><Skeleton className="h-6 w-16" /><Skeleton className="h-8 w-20 justify-self-end" /></div>)
               ) : requests.length === 0 ? (
                 <div className="py-10 text-center text-sm text-black/40">
                   No requests yet.
@@ -714,9 +713,7 @@ export default function Documents() {
 
             <div className="flex flex-col divide-y divide-black/5">
               {isLoading ? (
-                <div className="py-10 text-center text-sm text-black/40">
-                  Loading...
-                </div>
+                Array.from({ length: 5 }, (_, index) => <div key={index} className="grid grid-cols-[2fr_1.2fr_1fr_0.8fr_40px] gap-4 items-center px-5 py-3.5"><Skeleton className="h-5 w-3/4" /><Skeleton className="h-5 w-2/3" /><Skeleton className="h-5 w-2/3" /><Skeleton className="h-6 w-16" /><Skeleton className="h-5 w-5" /></div>)
               ) : filtered.length === 0 ? (
                 <div className="py-10 text-center text-sm text-black/40">
                   No documents yet.
@@ -796,6 +793,8 @@ export default function Documents() {
         onSubmit={handleCreateRequest}
         offices={requestOffices}
       />
+      <AnimatePresence>{isLoading && <StreakBar />}</AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }

@@ -14,6 +14,8 @@ import {
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { FadeIn, fadeTransition, Skeleton, StreakBar } from "../components/loading";
 
 const API_URL = import.meta.env.VITE_API_URL;
 const MAX_FILES = 5;
@@ -231,8 +233,11 @@ export default function Announcements() {
   );
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      {loading && <p role="status" className="sr-only">Loading...</p>}
+      {loading ? (
+      <header className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-black">Announcements</h2>
         <button
           onClick={() => setShowForm(true)}
@@ -241,14 +246,38 @@ export default function Announcements() {
           <Plus className="w-4 h-4" strokeWidth={1.75} />
           New announcement
         </button>
-      </div>
+      </header>
+      ) : (
+      <motion.header initial={{ opacity: 0, y: -24 }} animate={{ opacity: 1, y: 0 }} transition={fadeTransition} className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-black">Announcements</h2>
+        <button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-black text-white rounded-lg px-4 h-10 text-sm font-medium hover:bg-neutral-800">
+          <Plus className="w-4 h-4" strokeWidth={1.75} />
+          New announcement
+        </button>
+      </motion.header>
+      )}
 
-      {loading && <p className="text-sm text-black/50">Loading...</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
       {!loading && !error && announcements.length === 0 && (
         <p className="text-sm text-black/50">No announcements yet.</p>
       )}
 
+      {loading ? (
+        <div className="flex flex-col gap-4" aria-hidden="true">
+          {Array.from({ length: 3 }, (_, index) => (
+            <div key={index} className="bg-white border border-black/10 rounded-xl p-5">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="mt-2 h-3 w-20" />
+              <div className="mt-3 flex items-center justify-between">
+                <Skeleton className="h-3 w-36" />
+                <Skeleton className="h-3 w-12" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+      <FadeIn from="bottom" delay={0.3}>
+      <>
       {/* Pinned announcements */}
       {pinned.length > 0 && (
         <div className="flex flex-col gap-4">
@@ -270,6 +299,9 @@ export default function Announcements() {
           )}
           {others.map(renderCard)}
         </div>
+      )}
+      </>
+      </FadeIn>
       )}
 
       {/* Right-click menu */}
@@ -431,6 +463,8 @@ export default function Announcements() {
           </div>
         </div>
       )}
+      <AnimatePresence>{loading && <StreakBar />}</AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }

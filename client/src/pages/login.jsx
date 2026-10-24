@@ -3,6 +3,8 @@ import { GoogleLogin } from "@react-oauth/google";
 // import WovenBorder from "../components/wovenBorder";
 // import ovpcassLogo from "../assets/825261166_1451869826809889_2710670012101396322_n-removebg-preview.png";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
+import { MotionConfig, motion } from "motion/react";
+import { fadeTransition } from "../components/loading";
 
 function App() {
   const [email, setEmail] = useState("");
@@ -73,7 +75,8 @@ function App() {
   };
 
   return (
-    <div className="flex min-h-screen">
+    <MotionConfig reducedMotion="user">
+    <motion.div className="flex min-h-screen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fadeTransition}>
       {/* Left panel */}
       <div className="relative hidden flex-1 flex-col justify-center overflow-hidden bg-[#050a1e] px-16 py-12 text-white md:flex">
         {/* <WovenBorder className="absolute top-0 left-0 right-0" />
@@ -220,7 +223,8 @@ function App() {
           </div>
         </div>
       </div>
-    </div>
+    </motion.div>
+    </MotionConfig>
   );
 }
 

@@ -1,138 +1,278 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Building2, FileText, X } from "lucide-react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import {
+  FadeIn,
+  fadeTransition,
+  riseIn,
+  Skeleton,
+  staggerContainer,
+  StreakBar,
+} from "../components/loading";
+
+const API_URL = import.meta.env.VITE_API_URL;
+const officeLabel = (office) =>
+  office === "OVPCASSS"
+    ? "OVPCASSS - Office of the Vice President for Culture, Arts, Sports, and Student Services"
+    : office;
+
+// This is the office directory; all counts and activity below come from saved data.
 const offices = [
-  { name: "Registrar's Office", icon: "📋", staff: 8, pending: 4 },
-  { name: "Finance Office", icon: "💰", staff: 5, pending: 2 },
-  { name: "Guidance Office", icon: "🧭", staff: 4, pending: 1 },
-  { name: "Academic Affairs", icon: "🎓", staff: 11, pending: 6 },
-  { name: "Human Resources", icon: "👥", staff: 6, pending: 3 },
-  { name: "Admissions Office", icon: "📝", staff: 7, pending: 5 },
-];
-
-const recentDocuments = [
   {
-    name: "SF-7 Form — Faculty Evaluation.pdf",
-    office: "Registrar's Office",
-    uploader: "Luisa Reyes",
-    time: "2 hours ago",
-    status: "Pending",
+    name: "Office of the Vice President for Culture, Arts, Sports, and Student Services",
+    icon: "OVPCASSS",
+    value: "OVPCASSS",
   },
   {
-    name: "Budget Proposal Q4 2025.xlsx",
-    office: "Finance Office",
-    uploader: "James Ong",
-    time: "Yesterday",
-    status: "Approved",
+    name: "Culture and the Arts, Sports Development Unit (CASDevU)",
+    icon: "CASDevU",
   },
+  { name: "Institutional Student Programs and Services (ISPS)", icon: "ISPS" },
   {
-    name: "Enrollment Summary — AY 2025-26.docx",
-    office: "Admissions Office",
-    uploader: "Carla Mendez",
-    time: "2 days ago",
-    status: "Approved",
+    name: "Student Leadership and Development Unit (SLeDevU)",
+    icon: "SLeDevU",
   },
-  {
-    name: "Counseling Report — Oct 2025.pdf",
-    office: "Guidance Office",
-    uploader: "Ana Reyes",
-    time: "3 days ago",
-    status: "Rejected",
-  },
-  {
-    name: "Faculty Loading Sheet — S2.xlsx",
-    office: "Academic Affairs",
-    uploader: "Ben Torres",
-    time: "4 days ago",
-    status: "Pending",
-  },
-];
-
-const announcements = [
-  {
-    title: "Reminder: Submit Q4 evaluation forms by Oct 31",
-    office: "Registrar's Office",
-    date: "Oct 24, 2025",
-  },
-  {
-    title: "Office hours suspended on Oct 28 due to faculty seminar",
-    office: "Academic Affairs",
-    date: "Oct 23, 2025",
-  },
-  {
-    title: "New HR policy on leave filing now in effect",
-    office: "Human Resources",
-    date: "Oct 21, 2025",
-  },
-];
-
-const upcomingSchedule = [
-  {
-    title: "Quarterly faculty evaluation",
-    date: "Oct 31, 2025",
-    time: "9:00–11:00 AM",
-  },
-  { title: "Budget review meeting", date: "Nov 4, 2025", time: "2:00–3:30 PM" },
-  {
-    title: "Enrollment validation — AY 2025-26",
-    date: "Nov 7, 2025",
-    time: "8:00–12:00 PM",
-  },
+  { name: "Student Welfare and Engagement Unit (SWEU)", icon: "SWEU" },
+  { name: "Medical Unit", icon: "MU" },
+  { name: "Dental Unit", icon: "DU" },
+  { name: "Dormitory", icon: "DORM" },
 ];
 
 const statusStyles = {
   Pending: "bg-yellow-50 text-yellow-700",
+  Waiting: "bg-yellow-50 text-yellow-700",
+  Submitted: "bg-blue-50 text-blue-700",
   Approved: "bg-green-50 text-green-700",
   Rejected: "bg-red-50 text-red-700",
 };
 
 export default function Dashboard() {
-  return (
-    <div className="flex flex-col gap-6">
-      {/* Office cards */}
-      <div className="grid grid-cols-3 gap-4">
-        {offices.map((office) => (
-          <div
-            key={office.name}
-            className="bg-white border border-black/10 rounded-xl p-4"
-          >
-            <div className="flex items-start justify-between mb-3">
-              <div className="w-9 h-9 rounded-lg bg-black/5 flex items-center justify-center text-lg">
-                {office.icon}
-              </div>
-              <span className="text-xs font-medium bg-yellow-50 text-yellow-700 px-2 py-1 rounded-full">
-                {office.pending} pending
-              </span>
-            </div>
-            <p className="font-medium text-black text-sm mb-3">{office.name}</p>
-            <div className="flex gap-6">
-              <div>
-                <p className="text-lg font-semibold text-black">
-                  {office.staff}
-                </p>
-                <p className="text-xs text-black/50">Staff assigned</p>
-              </div>
-              <div>
-                <p className="text-lg font-semibold text-yellow-600">
-                  {office.pending}
-                </p>
-                <p className="text-xs text-black/50">Docs pending</p>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
+  const [selectedOffice, setSelectedOffice] = useState(null);
+  const [docs, setDocs] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+  const [scheduleEvents, setScheduleEvents] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const token = localStorage.getItem("token");
+  const user = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("user")) || {};
+    } catch {
+      return {};
+    }
+  })();
+  const isAdmin = user.role === "admin";
 
-      {/* Bottom section */}
+  useEffect(() => {
+    const controller = new AbortController();
+    const headers = { Authorization: `Bearer ${token}` };
+    const loadEndpoint = async (path) => {
+      try {
+        const response = await fetch(`${API_URL}${path}`, {
+          headers,
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(path);
+        return await response.json();
+      } catch (error) {
+        if (error.name !== "AbortError") setLoadError(true);
+        return [];
+      }
+    };
+
+    (async () => {
+      const paths = [
+        "/api/drive/shared",
+        "/api/requests",
+        "/api/announcements",
+        "/api/schedule",
+      ];
+      if (isAdmin) paths.push("/api/users");
+      const [documents, documentRequests, posts, schedule, accounts] = await Promise.all(
+        paths.map(loadEndpoint),
+      );
+      if (controller.signal.aborted) return;
+      setDocs(documents);
+      setRequests(documentRequests);
+      setAnnouncements(posts);
+      setScheduleEvents(schedule);
+      if (isAdmin) setUsers(accounts);
+      setLoading(false);
+    })();
+
+    return () => controller.abort();
+  }, [token, isAdmin]);
+
+  const visibleOffices = isAdmin
+    ? offices
+    : offices.filter((office) => (office.value || office.name) === user.office);
+  const recentDocuments = [...docs]
+    .sort((a, b) => new Date(b.date) - new Date(a.date))
+    .slice(0, 5);
+  const recentAnnouncements = announcements.slice(0, 3);
+  const upcomingSchedule = scheduleEvents
+    .filter((event) => new Date(event.startTime) >= new Date())
+    .sort((a, b) => new Date(a.startTime) - new Date(b.startTime))
+    .slice(0, 3);
+  const staffCount = (office) =>
+    isAdmin
+      ? users.filter(
+          (account) => account.office === office && account.role !== "admin",
+        ).length
+      : office === user.office
+        ? 1
+        : 0;
+  const pendingCount = (office) =>
+    requests.filter(
+      (request) => request.office === office && request.state === "Waiting",
+    ).length;
+  const officeDocuments = selectedOffice
+    ? docs.filter((doc) => doc.office === (selectedOffice.value || selectedOffice.name)).slice(0, 5)
+    : [];
+
+  return (
+    <MotionConfig reducedMotion="user">
+    <div className="flex flex-col gap-6">
+      {loading && <p role="status" className="sr-only">Loading...</p>}
+      <section aria-labelledby="offices-heading">
+        {loading ? (
+          <header className="mb-3">
+            <h2 id="offices-heading" className="font-semibold text-black">Office overview</h2>
+            <p className="text-sm text-black/50">Select an office to view its document activity.</p>
+          </header>
+        ) : (
+          <motion.header
+            initial={{ opacity: 0, y: -24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={fadeTransition}
+            className="mb-3"
+          >
+            <h2 id="offices-heading" className="font-semibold text-black">Office overview</h2>
+            <p className="text-sm text-black/50">Select an office to view its document activity.</p>
+          </motion.header>
+        )}
+        {loading ? (
+          <div className="grid grid-cols-3 gap-4" aria-hidden="true">
+            {visibleOffices.map((office) => (
+              <div key={office.value || office.name} className="rounded-xl border border-black/10 bg-white p-4">
+                <div className="mb-3 flex items-start justify-between gap-2">
+                  <Skeleton className="h-9 w-16" />
+                  <Skeleton className="h-6 w-20 rounded-full" />
+                </div>
+                <Skeleton className="mb-3 h-10 w-4/5" />
+                <div className="flex gap-6">
+                  <div><Skeleton className="mb-1 h-7 w-8" /><Skeleton className="h-3 w-20" /></div>
+                  <div><Skeleton className="mb-1 h-7 w-8" /><Skeleton className="h-3 w-20" /></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+        <motion.div
+          variants={staggerContainer}
+          initial="hidden"
+          animate="show"
+          className="grid grid-cols-3 gap-4"
+        >
+          {visibleOffices.map((office) => (
+            <motion.button
+              variants={riseIn}
+              key={office.value || office.name}
+              type="button"
+              onClick={() => setSelectedOffice(office)}
+              aria-label={`View ${office.name} overview`}
+              className="rounded-xl border border-black/10 bg-white p-4 text-left transition hover:border-black/25 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-black/30"
+            >
+              <div className="mb-3 flex items-start justify-between gap-2">
+                <span
+                  className="flex h-9 w-fit min-w-9 shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-black/5 px-2 text-xs font-semibold text-black/70"
+                  aria-hidden="true"
+                >
+                  {office.icon}
+                </span>
+                <span className="whitespace-nowrap rounded-full bg-yellow-50 px-2 py-1 text-xs font-medium text-yellow-700">
+                  {pendingCount(office.value || office.name)} pending
+                </span>
+              </div>
+              <p className="mb-3 line-clamp-2 min-h-10 text-sm font-medium text-black">
+                {office.name}
+              </p>
+              <div className="flex gap-6">
+                <div>
+                  <p className="text-lg font-semibold text-black">
+                    {staffCount(office.value || office.name)}
+                  </p>
+                  <p className="text-xs text-black/50">Staff assigned</p>
+                </div>
+                <div>
+                  <p className="text-lg font-semibold text-yellow-600">
+                    {pendingCount(office.value || office.name)}
+                  </p>
+                  <p className="text-xs text-black/50">Docs pending</p>
+                </div>
+              </div>
+            </motion.button>
+          ))}
+        </motion.div>
+        )}
+      </section>
+
+      {loadError && (
+        <p role="status" className="text-sm text-red-600">
+          Some dashboard information could not be loaded.
+        </p>
+      )}
+
+      {loading ? (
+      <div className="grid grid-cols-3 gap-6" aria-hidden="true">
+        <section className="col-span-2 rounded-xl border border-black/10 bg-white p-5">
+          <h2 className="mb-4 font-medium text-black">Recent documents</h2>
+          <div className="divide-y divide-black/5">
+            {Array.from({ length: 5 }, (_, index) => (
+              <div key={index} className="flex items-center justify-between gap-3 py-3">
+                <div className="flex items-start gap-3"><Skeleton className="h-5 w-5" /><div><Skeleton className="mb-2 h-4 w-56" /><Skeleton className="h-3 w-40" /></div></div>
+                <div className="flex items-center gap-4"><Skeleton className="h-3 w-20" /><Skeleton className="h-6 w-16 rounded-full" /></div>
+              </div>
+            ))}
+          </div>
+        </section>
+        <div className="flex flex-col gap-6">
+          <section className="rounded-xl border border-black/10 bg-white p-5">
+            <h2 className="mb-4 font-medium text-black">Announcements</h2>
+            <div className="divide-y divide-black/5">{Array.from({ length: 3 }, (_, index) => <div key={index} className="py-3"><Skeleton className="mb-2 h-4 w-full" /><Skeleton className="h-3 w-2/3" /></div>)}</div>
+          </section>
+          <section className="rounded-xl border border-black/10 bg-white p-5">
+            <h2 className="mb-4 font-medium text-black">Upcoming schedule</h2>
+            <div className="divide-y divide-black/5">{Array.from({ length: 3 }, (_, index) => <div key={index} className="py-3"><Skeleton className="mb-2 h-4 w-full" /><Skeleton className="h-3 w-3/4" /></div>)}</div>
+          </section>
+        </div>
+      </div>
+      ) : (
       <div className="grid grid-cols-3 gap-6">
-        {/* Recent documents */}
-        <div className="col-span-2 bg-white border border-black/10 rounded-xl p-5">
-          <p className="font-medium text-black mb-4">Recent documents</p>
+        <div className="col-span-2">
+        <FadeIn from="left" delay={0.15}>
+        <section className="col-span-2 rounded-xl border border-black/10 bg-white p-5">
+          <h2 className="mb-4 font-medium text-black">Recent documents</h2>
           <div className="flex flex-col divide-y divide-black/5">
+            {!loading && recentDocuments.length === 0 && (
+              <p className="py-3 text-sm text-black/50">
+                No documents have been submitted.
+              </p>
+            )}
             {recentDocuments.map((doc) => (
-              <div
-                key={doc.name}
-                className="flex items-center justify-between py-3"
+              <Link
+                key={doc.id}
+                to={`/documents/${doc.id}`}
+                className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center"
               >
                 <div className="flex items-start gap-3">
-                  <span className="text-black/40 mt-0.5">📄</span>
+                  <FileText
+                    className="mt-0.5 shrink-0 text-black/40"
+                    size={18}
+                  />
                   <div>
                     <p className="text-sm font-medium text-black">{doc.name}</p>
                     <p className="text-xs text-black/50">
@@ -140,57 +280,182 @@ export default function Dashboard() {
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-4">
-                  <span className="text-xs text-black/40">{doc.time}</span>
+                <div className="flex items-center gap-4 pl-8 sm:pl-0">
+                  <span className="text-xs text-black/40">{doc.date}</span>
                   <span
-                    className={`text-xs font-medium px-2 py-1 rounded-full ${statusStyles[doc.status]}`}
+                    className={`rounded-full px-2 py-1 text-xs font-medium ${statusStyles[doc.status] || "bg-black/5 text-black/60"}`}
                   >
                     {doc.status}
                   </span>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
+        </section>
+        </FadeIn>
         </div>
 
-        {/* Announcements + schedule */}
+        <FadeIn from="right" delay={0.15}>
         <div className="flex flex-col gap-6">
-          <div className="bg-white border border-black/10 rounded-xl p-5">
-            <p className="font-medium text-black mb-4">Announcements</p>
+          <section className="rounded-xl border border-black/10 bg-white p-5">
+            <h2 className="mb-4 font-medium text-black">Announcements</h2>
             <div className="flex flex-col divide-y divide-black/5">
-              {announcements.map((a) => (
-                <div key={a.title} className="py-3">
-                  <p className="text-sm font-medium text-black dark:text-white">
-                    {a.title}
+              {!loading && recentAnnouncements.length === 0 && (
+                <p className="py-3 text-sm text-black/50">
+                  No announcements yet.
+                </p>
+              )}
+              {recentAnnouncements.map((item) => (
+                <Link
+                  key={item.id}
+                  to={`/announcements/${item.id}`}
+                  className="py-3"
+                >
+                  <p className="text-sm font-medium text-black">{item.title}</p>
+                  <p className="mt-1 text-xs text-black/50">
+                    {item.office || item.postedBy} · {item.date}
                   </p>
-                  <p className="text-xs text-black/50 mt-1">
-                    {a.office} · {a.date}
-                  </p>
-                </div>
+                </Link>
               ))}
             </div>
-          </div>
-
-          <div className="bg-white border border-black/10 rounded-xl p-5">
-            <p className="font-medium text-black mb-4">Upcoming schedule</p>
+          </section>
+          <section className="rounded-xl border border-black/10 bg-white p-5">
+            <h2 className="mb-4 font-medium text-black">Upcoming schedule</h2>
             <div className="flex flex-col divide-y divide-black/5">
-              {upcomingSchedule.map((s) => (
-                <div key={s.title} className="flex items-start gap-2 py-3">
-                  <span className="text-black/40 mt-0.5">📅</span>
-                  <div>
-                    <p className="text-sm font-medium text-black dark:text-white">
-                      {s.title}
+              {!loading && upcomingSchedule.length === 0 && (
+                <p className="py-3 text-sm text-black/50">No upcoming events.</p>
+              )}
+              {upcomingSchedule.map((event) => {
+                const start = new Date(event.startTime);
+                const end = new Date(event.endTime);
+                return (
+                  <div key={event.id} className="py-3">
+                    <p className="text-sm font-medium text-black">{event.title}</p>
+                    <p className="mt-1 text-xs text-black/50">
+                      {start.toLocaleDateString()} | {start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} - {end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                     </p>
-                    <p className="text-xs text-black/50">
-                      {s.date} · {s.time}
-                    </p>
+                    <p className="mt-1 text-xs text-black/50">{officeLabel(event.category)}</p>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
-          </div>
+          </section>
         </div>
+        </FadeIn>
       </div>
+      )}
+
+      {selectedOffice && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedOffice(null);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="office-dialog-title"
+            className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <span
+                  className="flex h-11 w-fit min-w-11 items-center justify-center whitespace-nowrap rounded-xl bg-black/5 px-2 text-xs font-semibold text-black/70"
+                  aria-hidden="true"
+                >
+                  {selectedOffice.icon}
+                </span>
+                <div>
+                  <h2
+                    id="office-dialog-title"
+                    className="font-semibold text-black"
+                  >
+                    {selectedOffice.name}
+                  </h2>
+                  <p className="text-sm text-black/50">
+                    Office activity overview
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOffice(null)}
+                aria-label="Close office overview"
+                className="rounded-lg p-2 text-black/50 hover:bg-black/5"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className="rounded-xl bg-black/[0.03] p-4">
+                <p className="text-2xl font-semibold">
+                  {staffCount(selectedOffice.value || selectedOffice.name)}
+                </p>
+                <p className="text-sm text-black/50">Staff assigned</p>
+              </div>
+              <div className="rounded-xl bg-yellow-50 p-4">
+                <p className="text-2xl font-semibold text-yellow-700">
+                  {pendingCount(selectedOffice.value || selectedOffice.name)}
+                </p>
+                <p className="text-sm text-yellow-700/70">Documents pending</p>
+              </div>
+            </div>
+            <div className="mt-6">
+              <h3 className="mb-2 text-sm font-semibold text-black">
+                Recent submissions
+              </h3>
+              {officeDocuments.length ? (
+                <div className="divide-y divide-black/5">
+                  {officeDocuments.map((doc) => (
+                    <Link
+                      key={doc.id}
+                      to={`/documents/${doc.id}`}
+                      onClick={() => setSelectedOffice(null)}
+                      className="flex items-center justify-between gap-3 py-3"
+                    >
+                      <div className="flex items-center gap-2">
+                        <FileText size={17} className="text-black/40" />
+                        <div>
+                          <p className="text-sm font-medium">{doc.name}</p>
+                          <p className="text-xs text-black/50">{doc.date}</p>
+                        </div>
+                      </div>
+                      <span
+                        className={`rounded-full px-2 py-1 text-xs font-medium ${statusStyles[doc.status] || "bg-black/5 text-black/60"}`}
+                      >
+                        {doc.status}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-lg bg-black/[0.03] p-3 text-sm text-black/50">
+                  No submissions for this office yet.
+                </p>
+              )}
+            </div>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                to="/documents"
+                onClick={() => setSelectedOffice(null)}
+                className="inline-flex items-center gap-2 rounded-lg bg-black px-4 py-2 text-sm font-medium text-white hover:bg-black/80"
+              >
+                <Building2 size={16} /> View documents
+              </Link>
+              <Link
+                to="/documents"
+                onClick={() => setSelectedOffice(null)}
+                className="rounded-lg border border-black/10 px-4 py-2 text-sm font-medium text-black hover:bg-black/5"
+              >
+                Open document requests
+              </Link>
+            </div>
+          </section>
+        </div>
+      )}
+      <AnimatePresence>{loading && <StreakBar />}</AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }

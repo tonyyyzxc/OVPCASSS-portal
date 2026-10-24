@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Camera,
   Trash2,
@@ -10,8 +10,37 @@ import {
   Plus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { Skeleton, StreakBar } from "../components/loading";
 
 const API_URL = import.meta.env.VITE_API_URL;
+
+const officeOptions = [
+  {
+    acronym: "OVPCASSS",
+    name: "Office of the Vice President for Culture, Arts, Sports, and Student Services",
+    value: "OVPCASSS",
+  },
+  {
+    acronym: "CASDevU",
+    name: "Culture and the Arts, Sports Development Unit (CASDevU)",
+  },
+  {
+    acronym: "ISPS",
+    name: "Institutional Student Programs and Services (ISPS)",
+  },
+  {
+    acronym: "SLeDevU",
+    name: "Student Leadership and Development Unit (SLeDevU)",
+  },
+  {
+    acronym: "SWEU",
+    name: "Student Welfare and Engagement Unit (SWEU)",
+  },
+  { acronym: "MU", name: "Medical Unit" },
+  { acronym: "DU", name: "Dental Unit" },
+  { acronym: "DORM", name: "Dormitory" },
+];
 
 // Crop to a centered square and shrink to 256px so the upload stays small.
 const resizeImage = (file) =>
@@ -59,6 +88,8 @@ export default function Settings() {
   const [pictureError, setPictureError] = useState("");
   const [users, setUsers] = useState([]);
   const [usersLoading, setUsersLoading] = useState(false);
+  const [usersLoaded, setUsersLoaded] = useState(false);
+  const usersHasLoadedRef = useRef(false);
   const [usersError, setUsersError] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
   const [newUser, setNewUser] = useState({
@@ -78,7 +109,7 @@ export default function Settings() {
   useEffect(() => {
     if (activeTab !== "users") return;
     const load = async () => {
-      setUsersLoading(true);
+      if (!usersHasLoadedRef.current) setUsersLoading(true);
       setUsersError("");
       try {
         const res = await fetch(`${API_URL}/api/users`, {
@@ -92,6 +123,8 @@ export default function Settings() {
         setUsersError(err.message || "Could not load users");
       } finally {
         setUsersLoading(false);
+        usersHasLoadedRef.current = true;
+        setUsersLoaded(true);
       }
     };
     load();
@@ -264,11 +297,6 @@ export default function Settings() {
     }
   };
 
-  // Offices already in use, offered as suggestions when adding a user.
-  const officeOptions = [
-    ...new Set(users.map((u) => u.office).filter(Boolean)),
-  ];
-
   const inputClass =
     "w-full border border-black/10 dark:border-white/10 rounded-lg pl-3 pr-10 h-10 text-sm bg-white dark:bg-neutral-900 text-black dark:text-white outline-none focus:border-yellow-400";
   const labelClass =
@@ -282,7 +310,9 @@ export default function Settings() {
     "grid grid-cols-[36px_minmax(0,1fr)_120px_80px_70px_32px] gap-3 items-center";
 
   return (
-    <div className="max-w-4xl">
+    <MotionConfig reducedMotion="user">
+    <motion.div className="max-w-4xl" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
+      {usersLoading && !usersLoaded && <p role="status" className="sr-only">Loading...</p>}
       {/* Tabs */}
       <div className="flex items-center gap-1 bg-black/5 rounded-lg p-1 w-fit mb-4">
         <button
@@ -527,21 +557,23 @@ export default function Settings() {
               </div>
               <div>
                 <label className={labelClass}>Office</label>
-                <input
-                  type="text"
-                  list="office-options"
+                <select
                   value={newUser.office}
                   onChange={(e) =>
                     setNewUser((p) => ({ ...p, office: e.target.value }))
                   }
                   required
                   className={inputClass}
-                />
-                <datalist id="office-options">
-                  {officeOptions.map((o) => (
-                    <option key={o} value={o} />
+                >
+                  <option value="" disabled>
+                    Select an office
+                  </option>
+                  {officeOptions.map((office) => (
+                    <option key={office.name} value={office.value || office.name}>
+                      {office.acronym} — {office.name}
+                    </option>
                   ))}
-                </datalist>
+                </select>
               </div>
               <div>
                 <label className={labelClass}>Role</label>
@@ -578,10 +610,8 @@ export default function Settings() {
             </form>
           )}
 
-          {usersLoading ? (
-            <p className="text-sm text-black/50 dark:text-white/50 py-6 text-center">
-              Loading users…
-            </p>
+          {usersLoading && !usersLoaded ? (
+            <div className="overflow-x-auto"><div className="min-w-[640px]"><div className={`${userGrid} pb-2`}><span /><span>User</span><span>Office</span><span>Role</span><span>Status</span><span /></div>{Array.from({ length: 5 }, (_, index) => <div key={index} className={`${userGrid} py-3`}><Skeleton className="h-9 w-9 rounded-full" /><Skeleton className="h-5 w-4/5" /><Skeleton className="h-5 w-4/5" /><Skeleton className="h-5 w-3/4" /><Skeleton className="h-5 w-3/4" /><Skeleton className="h-5 w-5" /></div>)}</div></div>
           ) : users.length === 0 ? (
             <p className="text-sm text-black/50 dark:text-white/50 py-6 text-center">
               No users yet.
@@ -667,6 +697,8 @@ export default function Settings() {
           )}
         </div>
       )}
-    </div>
+      <AnimatePresence>{activeTab === "users" && usersLoading && !usersLoaded && <StreakBar />}</AnimatePresence>
+    </motion.div>
+    </MotionConfig>
   );
 }

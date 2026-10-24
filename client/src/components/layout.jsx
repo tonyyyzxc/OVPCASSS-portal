@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import SidebarNav from "./sidebarNav";
 import TopBar from "./topBar";
+import { fadeTransition, StreakBar } from "./loading";
 
 const titleMap = {
   dashboard: "Dashboard",
@@ -16,6 +18,7 @@ export default function Layout() {
   const location = useLocation();
   const activeId = location.pathname.replace("/", "") || "dashboard";
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [darkMode, setDarkMode] = useState(
     () => localStorage.getItem("theme") === "dark",
   );
@@ -40,13 +43,18 @@ export default function Layout() {
   const handleSelect = (id) => navigate(`/${id}`);
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    navigate("/");
+    if (loggingOut) return;
+    setLoggingOut(true);
+    window.setTimeout(() => {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      navigate("/");
+    }, 1500);
   };
 
   return (
-    <div className="flex h-screen">
+    <MotionConfig reducedMotion="user">
+    <motion.div className="flex h-screen" animate={{ opacity: loggingOut ? 0 : 1 }} transition={fadeTransition}>
       {sidebarOpen && (
         <SidebarNav
           activeId={activeId}
@@ -72,6 +80,8 @@ export default function Layout() {
           <Outlet />
         </div>
       </div>
-    </div>
+    </motion.div>
+    <AnimatePresence>{loggingOut && <StreakBar />}</AnimatePresence>
+    </MotionConfig>
   );
 }

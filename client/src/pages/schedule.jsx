@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { Skeleton, StreakBar } from "../components/loading";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,22 +45,36 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-// Offices stand in for "categories"
 const offices = [
-  "Registrar's Office",
-  "Finance Office",
-  "Guidance Office",
-  "Academic Affairs",
-  "Human Resources",
-  "Admissions Office",
+  "OVPCASSS",
+  "Culture and the Arts, Sports Development Unit (CASDevU)",
+  "Institutional Student Programs and Services (ISPS)",
+  "Student Leadership and Development Unit (SLeDevU)",
+  "Student Welfare and Engagement Unit (SWEU)",
+  "Medical Unit",
+  "Dental Unit",
+  "Dormitory",
 ];
 
+const officeLabels = {
+  OVPCASSS: "OVPCASSS - Office of the Vice President for Culture, Arts, Sports, and Student Services",
+  "Culture and the Arts, Sports Development Unit (CASDevU)": "CASDevU - Culture and the Arts, Sports Development Unit",
+  "Institutional Student Programs and Services (ISPS)": "ISPS - Institutional Student Programs and Services",
+  "Student Leadership and Development Unit (SLeDevU)": "SLeDevU - Student Leadership and Development Unit",
+  "Student Welfare and Engagement Unit (SWEU)": "SWEU - Student Welfare and Engagement Unit",
+  "Medical Unit": "MU - Medical Unit",
+  "Dental Unit": "DU - Dental Unit",
+  Dormitory: "DORM - Dormitory",
+};
+
+const getOfficeLabel = (office) => officeLabels[office] || office;
+
 const availableTags = [
-  "Evaluation",
-  "Budget",
-  "Enrollment",
   "Meeting",
   "Deadline",
+  "Document submission",
+  "Student activity",
+  "Student service",
 ];
 
 const defaultColors = [
@@ -86,42 +102,24 @@ const defaultColors = [
   },
 ];
 
-const initialEvents = [
-  {
-    id: "1",
-    title: "Quarterly faculty evaluation",
-    description: "Evaluation forms due for all faculty this quarter.",
-    startTime: new Date(2025, 9, 31, 9, 0),
-    endTime: new Date(2025, 9, 31, 11, 0),
-    color: "yellow",
-    category: "Registrar's Office",
-    tags: ["Evaluation", "Deadline"],
-  },
-  {
-    id: "2",
-    title: "Budget review meeting",
-    description: "Review Q4 budget proposal with finance team.",
-    startTime: new Date(2025, 10, 4, 14, 0),
-    endTime: new Date(2025, 10, 4, 15, 30),
-    color: "green",
-    category: "Finance Office",
-    tags: ["Budget", "Meeting"],
-  },
-  {
-    id: "3",
-    title: "Enrollment validation — AY 2025-26",
-    description: "Validate enrollment records for the upcoming academic year.",
-    startTime: new Date(2025, 10, 7, 8, 0),
-    endTime: new Date(2025, 10, 7, 12, 0),
-    color: "blue",
-    category: "Admissions Office",
-    tags: ["Enrollment", "Deadline"],
-  },
-];
-
 export default function Schedule() {
-  const [events, setEvents] = useState(initialEvents);
-  const [currentDate, setCurrentDate] = useState(new Date(2025, 9, 1));
+  const API_URL = import.meta.env.VITE_API_URL;
+  const token = localStorage.getItem("token");
+  const currentUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("user")) || {};
+    } catch {
+      return {};
+    }
+  })();
+  const isAdmin = currentUser.role === "admin";
+  const availableOffices = isAdmin
+    ? offices
+    : offices.filter((office) => office === currentUser.office);
+  const [events, setEvents] = useState([]);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [scheduleError, setScheduleError] = useState("");
+  const [currentDate, setCurrentDate] = useState(() => new Date());
   const [view, setView] = useState("month");
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -131,7 +129,7 @@ export default function Schedule() {
     title: "",
     description: "",
     color: defaultColors[0].value,
-    category: offices[0],
+    category: isAdmin ? offices[0] : currentUser.office || offices[0],
     tags: [],
   });
 
@@ -139,6 +137,48 @@ export default function Schedule() {
   const [selectedColors, setSelectedColors] = useState([]);
   const [selectedTags, setSelectedTags] = useState([]);
   const [selectedOffices, setSelectedOffices] = useState([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/schedule`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        const data = await response.json().catch(() => []);
+        if (!response.ok) throw new Error(data.error || "Could not load schedule");
+        if (!controller.signal.aborted) {
+          setEvents(data.map((event) => ({
+            ...event,
+            startTime: new Date(event.startTime),
+            endTime: new Date(event.endTime),
+          })));
+        }
+      } catch (error) {
+        if (error.name !== "AbortError" && !controller.signal.aborted)
+          setScheduleError(error.message || "Could not load schedule events");
+      } finally {
+        if (!controller.signal.aborted) setEventsLoading(false);
+      }
+    })();
+    return () => controller.abort();
+  }, [API_URL, token]);
+
+  const persistEvent = useCallback(async (method, path, values) => {
+    setScheduleError("");
+    const response = await fetch(`${API_URL}/api/schedule${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      ...(values ? { body: JSON.stringify(values) } : {}),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "Could not save schedule event");
+    return result;
+  }, [API_URL, token]);
 
   const filteredEvents = useMemo(() => {
     return events.filter((event) => {
@@ -181,10 +221,9 @@ export default function Schedule() {
     setSearchQuery("");
   };
 
-  const handleCreateEvent = useCallback(() => {
+  const handleCreateEvent = useCallback(async () => {
     if (!newEvent.title || !newEvent.startTime || !newEvent.endTime) return;
-    const event = {
-      id: Math.random().toString(36).slice(2, 11),
+    const eventPayload = {
       title: newEvent.title,
       description: newEvent.description,
       startTime: newEvent.startTime,
@@ -193,32 +232,39 @@ export default function Schedule() {
       category: newEvent.category,
       tags: newEvent.tags || [],
     };
-    setEvents((prev) => [...prev, event]);
-    setIsDialogOpen(false);
-    setIsCreating(false);
-    setNewEvent({
-      title: "",
-      description: "",
-      color: defaultColors[0].value,
-      category: offices[0],
-      tags: [],
-    });
-  }, [newEvent]);
+    try {
+      const saved = await persistEvent("POST", "", eventPayload);
+      setEvents((prev) => [...prev, { ...saved, startTime: new Date(saved.startTime), endTime: new Date(saved.endTime) }]);
+      setIsDialogOpen(false);
+      setIsCreating(false);
+      setNewEvent({ title: "", description: "", color: defaultColors[0].value, category: isAdmin ? offices[0] : currentUser.office || offices[0], tags: [] });
+    } catch (error) {
+      setScheduleError(error.message);
+    }
+  }, [newEvent, persistEvent, isAdmin, currentUser.office, setEvents, setIsDialogOpen, setIsCreating, setNewEvent, setScheduleError]);
 
-  const handleUpdateEvent = useCallback(() => {
+  const handleUpdateEvent = useCallback(async () => {
     if (!selectedEvent) return;
-    setEvents((prev) =>
-      prev.map((e) => (e.id === selectedEvent.id ? selectedEvent : e)),
-    );
-    setIsDialogOpen(false);
-    setSelectedEvent(null);
-  }, [selectedEvent]);
+    try {
+      const saved = await persistEvent("PUT", `/${selectedEvent.id}`, selectedEvent);
+      setEvents((prev) => prev.map((event) => event.id === saved.id ? { ...saved, startTime: new Date(saved.startTime), endTime: new Date(saved.endTime) } : event));
+      setIsDialogOpen(false);
+      setSelectedEvent(null);
+    } catch (error) {
+      setScheduleError(error.message);
+    }
+  }, [selectedEvent, persistEvent, setEvents, setIsDialogOpen, setSelectedEvent, setScheduleError]);
 
-  const handleDeleteEvent = useCallback((id) => {
-    setEvents((prev) => prev.filter((e) => e.id !== id));
-    setIsDialogOpen(false);
-    setSelectedEvent(null);
-  }, []);
+  const handleDeleteEvent = useCallback(async (id) => {
+    try {
+      await persistEvent("DELETE", `/${id}`);
+      setEvents((prev) => prev.filter((event) => event.id !== id));
+      setIsDialogOpen(false);
+      setSelectedEvent(null);
+    } catch (error) {
+      setScheduleError(error.message);
+    }
+  }, [persistEvent, setEvents, setIsDialogOpen, setSelectedEvent, setScheduleError]);
 
   const handleDragStart = useCallback((event) => setDraggedEvent(event), []);
   const handleDragEnd = useCallback(() => setDraggedEvent(null), []);
@@ -236,12 +282,12 @@ export default function Schedule() {
         startTime: newStartTime,
         endTime: newEndTime,
       };
-      setEvents((prev) =>
-        prev.map((e) => (e.id === draggedEvent.id ? updatedEvent : e)),
-      );
+      persistEvent("PUT", `/${draggedEvent.id}`, updatedEvent)
+        .then((saved) => setEvents((prev) => prev.map((event) => event.id === saved.id ? { ...saved, startTime: new Date(saved.startTime), endTime: new Date(saved.endTime) } : event)))
+        .catch((error) => setScheduleError(error.message));
       setDraggedEvent(null);
     },
-    [draggedEvent],
+    [draggedEvent, persistEvent],
   );
 
   const navigateDate = useCallback(
@@ -289,7 +335,14 @@ export default function Schedule() {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="flex flex-col gap-4">
+      {eventsLoading && <p role="status" className="sr-only">Loading...</p>}
+      {scheduleError && (
+        <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-600">
+          {scheduleError}
+        </p>
+      )}
       {/* Header */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
@@ -524,7 +577,7 @@ export default function Schedule() {
                     )
                   }
                 >
-                  {office}
+                  {getOfficeLabel(office)}
                 </DropdownMenuCheckboxItem>
               ))}
             </DropdownMenuContent>
@@ -595,6 +648,9 @@ export default function Schedule() {
         </div>
       )}
 
+      {eventsLoading ? (
+        <div className="grid grid-cols-7 overflow-hidden rounded-lg border border-border">{Array.from({ length: 42 }, (_, index) => <div key={index} className="min-h-24 border-b border-r border-border p-3"><Skeleton className="h-4 w-6" /></div>)}</div>
+      ) : <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}>
       {view === "month" && (
         <MonthView
           currentDate={currentDate}
@@ -647,6 +703,7 @@ export default function Schedule() {
           getColorClasses={getColorClasses}
         />
       )}
+      </motion.div>}
 
       {/* Event Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -797,9 +854,9 @@ export default function Schedule() {
                     <SelectValue placeholder="Select office" />
                   </SelectTrigger>
                   <SelectContent>
-                    {offices.map((office) => (
+                    {availableOffices.map((office) => (
                       <SelectItem key={office} value={office}>
-                        {office}
+                        {getOfficeLabel(office)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -886,7 +943,9 @@ export default function Schedule() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <AnimatePresence>{eventsLoading && <StreakBar />}</AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }
 
@@ -899,7 +958,23 @@ function EventCard({
   variant = "default",
 }) {
   const [isHovered, setIsHovered] = useState(false);
+  const [tooltipPosition, setTooltipPosition] = useState({ left: 0, top: 0 });
   const colorClasses = getColorClasses(event.color);
+
+  const showHoverCard = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const width = variant === "compact" ? 256 : 288;
+    const height = variant === "compact" ? 190 : 230;
+    const gap = 4;
+    const left = rect.right + width + gap <= window.innerWidth
+      ? rect.right + gap
+      : Math.max(8, rect.left - width - gap);
+    const top = rect.bottom + height + gap <= window.innerHeight
+      ? rect.bottom + gap
+      : Math.max(8, rect.top - height - gap);
+    setTooltipPosition({ left, top });
+    setIsHovered(true);
+  };
 
   const formatTime = (date) =>
     date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
@@ -918,7 +993,7 @@ function EventCard({
         onDragStart={() => onDragStart(event)}
         onDragEnd={onDragEnd}
         onClick={() => onEventClick(event)}
-        onMouseEnter={() => setIsHovered(true)}
+        onMouseEnter={showHoverCard}
         onMouseLeave={() => setIsHovered(false)}
         className="relative cursor-pointer"
       >
@@ -933,7 +1008,7 @@ function EventCard({
           {event.title}
         </div>
         {isHovered && (
-          <div className="absolute left-0 top-full z-50 mt-1 w-64">
+          <div className="pointer-events-none fixed z-[100] w-64" style={tooltipPosition}>
             <Card className="border-2 p-3 shadow-xl">
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -962,7 +1037,7 @@ function EventCard({
                 <div className="flex flex-wrap gap-1">
                   {event.category && (
                     <Badge variant="secondary" className="text-[10px] h-5">
-                      {event.category}
+                      {getOfficeLabel(event.category)}
                     </Badge>
                   )}
                   {event.tags?.map((tag) => (
@@ -990,7 +1065,7 @@ function EventCard({
         onDragStart={() => onDragStart(event)}
         onDragEnd={onDragEnd}
         onClick={() => onEventClick(event)}
-        onMouseEnter={() => setIsHovered(true)}
+        onMouseEnter={showHoverCard}
         onMouseLeave={() => setIsHovered(false)}
         className={cn(
           "cursor-pointer rounded-lg p-3 transition-all duration-300",
@@ -1013,7 +1088,7 @@ function EventCard({
           <div className="mt-2 flex flex-wrap gap-1">
             {event.category && (
               <Badge variant="secondary" className="text-xs">
-                {event.category}
+                {getOfficeLabel(event.category)}
               </Badge>
             )}
             {event.tags?.map((tag) => (
@@ -1033,7 +1108,7 @@ function EventCard({
       onDragStart={() => onDragStart(event)}
       onDragEnd={onDragEnd}
       onClick={() => onEventClick(event)}
-      onMouseEnter={() => setIsHovered(true)}
+      onMouseEnter={showHoverCard}
       onMouseLeave={() => setIsHovered(false)}
       className="relative"
     >
@@ -1048,7 +1123,7 @@ function EventCard({
         <div className="truncate">{event.title}</div>
       </div>
       {isHovered && (
-        <div className="absolute left-0 top-full z-50 mt-1 w-72">
+        <div className="pointer-events-none fixed z-[100] w-72" style={tooltipPosition}>
           <Card className="border-2  p-4 shadow-xl">
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-2">
@@ -1076,7 +1151,7 @@ function EventCard({
                 <div className="flex flex-wrap gap-1">
                   {event.category && (
                     <Badge variant="secondary" className="text-xs">
-                      {event.category}
+                      {getOfficeLabel(event.category)}
                     </Badge>
                   )}
                   {event.tags?.map((tag) => (
@@ -1403,7 +1478,7 @@ function ListView({ events, onEventClick, getColorClasses }) {
                           <div className="flex flex-wrap gap-1">
                             {event.category && (
                               <Badge variant="secondary" className="text-xs">
-                                {event.category}
+                                {getOfficeLabel(event.category)}
                               </Badge>
                             )}
                           </div>

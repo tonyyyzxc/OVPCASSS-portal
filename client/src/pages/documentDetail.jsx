@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { AnimatePresence, MotionConfig } from "motion/react";
+import { FadeIn, Skeleton, StreakBar } from "../components/loading";
 import {
   ArrowLeft,
   Check,
@@ -107,11 +109,7 @@ export default function DocumentDetail() {
     const { signal } = controller;
 
     (async () => {
-      setIsLoading(true);
       setError("");
-      setDoc(null);
-      setComments([]);
-      setPictures({});
       try {
         const [docRes, commentsRes] = await Promise.all([
           fetch(`${API_URL}/api/drive/${id}`, {
@@ -273,12 +271,14 @@ export default function DocumentDetail() {
 
   if (isLoading) {
     return (
+      <MotionConfig reducedMotion="user">
       <div className="flex flex-col gap-6">
         {backButton}
-        <div className="py-10 text-center text-sm text-black/40">
-          Loading...
-        </div>
+        <p role="status" className="sr-only">Loading...</p>
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start"><div className="flex flex-col gap-6"><Skeleton className="h-48 w-full" /><Skeleton className="h-[70vh] w-full" /></div><Skeleton className="h-96 w-full" /></div>
+        <AnimatePresence><StreakBar /></AnimatePresence>
       </div>
+      </MotionConfig>
     );
   }
 
@@ -294,6 +294,7 @@ export default function DocumentDetail() {
   }
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="flex flex-col gap-6">
       {backButton}
 
@@ -303,7 +304,7 @@ export default function DocumentDetail() {
         </p>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
+      <FadeIn from="bottom" delay={0.3}><div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
         {/* Left: file info + preview */}
         <div className="flex flex-col gap-6 min-w-0">
           <div className="bg-white border border-black/10 rounded-xl p-5">
@@ -568,7 +569,8 @@ export default function DocumentDetail() {
             )}
           </div>
         </div>
-      </div>
+      </div></FadeIn>
     </div>
+    </MotionConfig>
   );
 }

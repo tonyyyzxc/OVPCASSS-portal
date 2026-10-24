@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import Markdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import { useNavigate, useParams } from "react-router-dom";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { FadeIn, fadeTransition, Skeleton, StreakBar } from "../components/loading";
 import {
   ArrowLeft,
   Megaphone,
@@ -138,7 +140,9 @@ export default function AnnouncementDetail() {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="flex flex-col gap-4 w-full">
+      {loading && <p role="status" className="sr-only">Loading...</p>}
       <button
         onClick={() => navigate("/announcements")}
         className="flex items-center gap-1.5 text-sm text-black/60 hover:text-black w-fit"
@@ -147,16 +151,28 @@ export default function AnnouncementDetail() {
         Back to announcements
       </button>
 
-      {loading && <p className="text-sm text-black/50">Loading...</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
 
-      {announcement && (
+      {loading && (
+        <div className="bg-white border border-black/10 rounded-xl p-8 w-full" aria-hidden="true">
+          <div className="flex items-start gap-5">
+            <Skeleton className="w-12 h-12 rounded-full shrink-0" />
+            <div className="flex-1 min-w-0"><Skeleton className="h-9 w-4/5" /><Skeleton className="h-4 w-2/5 mt-3" /></div>
+          </div>
+          <div className="border-t border-black/10 my-6" />
+          <div className="space-y-3"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /><Skeleton className="h-4 w-2/3" /></div>
+          <div className="mt-8"><Skeleton className="mb-3 h-4 w-24" /><div className="grid grid-cols-1 md:grid-cols-2 gap-3"><Skeleton className="h-16" /><Skeleton className="h-16" /></div></div>
+        </div>
+      )}
+
+      {!loading && announcement && (
+        <FadeIn from="bottom" delay={0.3}>
         <div className="bg-white border border-black/10 rounded-xl p-8 w-full">
           <div className="flex items-start gap-5">
             <div className="w-12 h-12 rounded-full bg-yellow-50 text-yellow-700 flex items-center justify-center shrink-0">
               <Megaphone className="w-6 h-6" strokeWidth={1.75} />
             </div>
-            <div className="flex-1 min-w-0">
+            <motion.header initial={{ opacity: 0, y: -24 }} animate={{ opacity: 1, y: 0 }} transition={fadeTransition} className="flex-1 min-w-0">
               <h2 className="text-3xl font-normal text-black wrap-break-word">
                 {announcement.title}
               </h2>
@@ -165,7 +181,7 @@ export default function AnnouncementDetail() {
                 {announcement.office ? ` (${announcement.office})` : ""} •{" "}
                 {announcement.date}
               </p>
-            </div>
+            </motion.header>
             <div className="flex gap-2 shrink-0">
               {announcement.canPin && (
                 <button
@@ -244,7 +260,10 @@ export default function AnnouncementDetail() {
             </div>
           )}
         </div>
+        </FadeIn>
       )}
+      <AnimatePresence>{loading && <StreakBar />}</AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }
