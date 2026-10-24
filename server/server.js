@@ -7,6 +7,7 @@ import driveRoutes from "./routes/route-drive.js";
 import requestRoutes from "./routes/route-requests.js";
 import usersRoutes from "./routes/route-users.js";
 import announcementRoutes from "./routes/route-announcements.js";
+import scheduleRoutes from "./routes/route-schedule.js";
 
 dotenv.config();
 
@@ -20,6 +21,7 @@ app.use("/api/drive", driveRoutes);
 app.use("/api/requests", requestRoutes);
 app.use("/api/users", usersRoutes);
 app.use("/api/announcements", announcementRoutes);
+app.use("/api/schedule", scheduleRoutes);
 
 app.get("/", (req, res) => {
   res.send("Server online!");
