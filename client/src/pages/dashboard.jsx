@@ -10,6 +10,7 @@ import {
   staggerContainer,
   StreakBar,
 } from "../components/loading";
+import { useAuth } from "../lib/authContext";
 
 const API_URL = import.meta.env.VITE_API_URL;
 const officeLabel = (office) =>
@@ -56,23 +57,16 @@ export default function Dashboard() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const token = localStorage.getItem("token");
-  const user = (() => {
-    try {
-      return JSON.parse(localStorage.getItem("user")) || {};
-    } catch {
-      return {};
-    }
-  })();
+  const { user: authUser } = useAuth();
+  const user = authUser || {};
   const isAdmin = user.role === "admin";
 
   useEffect(() => {
     const controller = new AbortController();
-    const headers = { Authorization: `Bearer ${token}` };
     const loadEndpoint = async (path) => {
       try {
         const response = await fetch(`${API_URL}${path}`, {
-          headers,
+          credentials: "include",
           signal: controller.signal,
         });
         if (!response.ok) throw new Error(path);
@@ -104,7 +98,7 @@ export default function Dashboard() {
     })();
 
     return () => controller.abort();
-  }, [token, isAdmin]);
+  }, [isAdmin, user.office]);
 
   const visibleOffices = isAdmin
     ? offices

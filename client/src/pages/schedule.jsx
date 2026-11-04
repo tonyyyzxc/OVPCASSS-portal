@@ -36,6 +36,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { Skeleton, StreakBar } from "../components/loading";
+import { useAuth } from "../lib/authContext";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -104,14 +105,8 @@ const defaultColors = [
 
 export default function Schedule() {
   const API_URL = import.meta.env.VITE_API_URL;
-  const token = localStorage.getItem("token");
-  const currentUser = (() => {
-    try {
-      return JSON.parse(localStorage.getItem("user")) || {};
-    } catch {
-      return {};
-    }
-  })();
+  const { user } = useAuth();
+  const currentUser = user || {};
   const isAdmin = currentUser.role === "admin";
   const availableOffices = isAdmin
     ? offices
@@ -143,7 +138,7 @@ export default function Schedule() {
     (async () => {
       try {
         const response = await fetch(`${API_URL}/api/schedule`, {
-          headers: { Authorization: `Bearer ${token}` },
+          credentials: "include",
           signal: controller.signal,
         });
         const data = await response.json().catch(() => []);
@@ -163,14 +158,14 @@ export default function Schedule() {
       }
     })();
     return () => controller.abort();
-  }, [API_URL, token]);
+  }, [API_URL]);
 
   const persistEvent = useCallback(async (method, path, values) => {
     setScheduleError("");
     const response = await fetch(`${API_URL}/api/schedule${path}`, {
       method,
+      credentials: "include",
       headers: {
-        Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
       ...(values ? { body: JSON.stringify(values) } : {}),
@@ -178,7 +173,7 @@ export default function Schedule() {
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "Could not save schedule event");
     return result;
-  }, [API_URL, token]);
+  }, [API_URL]);
 
   const filteredEvents = useMemo(() => {
     return events.filter((event) => {

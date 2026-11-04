@@ -21,10 +21,6 @@ const API_URL = import.meta.env.VITE_API_URL;
 const MAX_FILES = 5;
 const MAX_BODY = 5000;
 
-const authHeaders = () => ({
-  Authorization: `Bearer ${localStorage.getItem("token")}`,
-});
-
 const inputClass =
   "w-full border border-black/10 rounded-lg px-3 py-2 text-sm bg-transparent";
 
@@ -73,7 +69,7 @@ export default function Announcements() {
     (async () => {
       try {
         const res = await fetch(`${API_URL}/api/announcements`, {
-          headers: authHeaders(),
+          credentials: "include",
           signal: controller.signal,
         });
         if (!res.ok) throw new Error();
@@ -128,7 +124,7 @@ export default function Announcements() {
     try {
       const res = await fetch(`${API_URL}/api/announcements`, {
         method: "POST",
-        headers: authHeaders(),
+        credentials: "include",
         body: formData,
       });
       const data = await res.json();
@@ -170,7 +166,8 @@ export default function Announcements() {
     try {
       const res = await fetch(`${API_URL}/api/announcements/${a.id}/pin`, {
         method: "PATCH",
-        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pinned: !a.pinned }),
       });
       const data = await res.json();
@@ -190,7 +187,7 @@ export default function Announcements() {
     try {
       const res = await fetch(`${API_URL}/api/announcements/${a.id}`, {
         method: "DELETE",
-        headers: authHeaders(),
+        credentials: "include",
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not delete");

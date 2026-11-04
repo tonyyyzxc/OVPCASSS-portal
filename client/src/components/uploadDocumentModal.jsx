@@ -1,15 +1,6 @@
 import { useState } from "react";
 import { X, UploadCloud } from "lucide-react";
-
-// The office comes from the logged-in account; it can't be chosen here.
-// (The server enforces the same rule, so this is display only.)
-const getUserOffice = () => {
-  try {
-    return JSON.parse(localStorage.getItem("user"))?.office?.trim() || "";
-  } catch {
-    return "";
-  }
-};
+import { useAuth } from "../lib/authContext";
 
 export default function UploadDocumentModal({
   isOpen,
@@ -18,8 +9,9 @@ export default function UploadDocumentModal({
   requestTitle,
   requestNote,
 }) {
+  const { user } = useAuth();
   const [file, setFile] = useState(null);
-  const office = getUserOffice() || "Unassigned";
+  const office = user?.office?.trim() || "Unassigned";
   const [notes, setNotes] = useState("");
 
   if (!isOpen) return null;

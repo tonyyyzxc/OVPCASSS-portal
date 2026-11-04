@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Search,
@@ -18,6 +18,7 @@ import RequestDocumentModal from "@/components/requestDocumentModal";
 import { cn } from "@/lib/utils";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import { Skeleton, StreakBar } from "../components/loading";
+import { useAuth } from "../lib/authContext";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -49,14 +50,6 @@ const requestStateStyles = {
   Submitted: "bg-yellow-50 text-yellow-700",
   Approved: "bg-green-50 text-green-700",
   Rejected: "bg-red-50 text-red-700",
-};
-
-const getSavedUser = () => {
-  try {
-    return JSON.parse(localStorage.getItem("user")) || {};
-  } catch {
-    return {};
-  }
 };
 
 // Small profile photo, or the first letter of the email if there is none.
@@ -152,14 +145,9 @@ export default function Documents() {
   // True when the shared drive's owner hasn't connected Google yet
   const [sharedNeedsConnect, setSharedNeedsConnect] = useState(false);
   const [error, setError] = useState("");
+  const { user } = useAuth();
+  const me = user || {};
 
-  const token = localStorage.getItem("token");
-  const authHeaders = useMemo(
-    () => ({ Authorization: `Bearer ${token}` }),
-    [token],
-  );
-
-  const me = getSavedUser();
   const isAdmin = me.role === "admin";
   // Staff only see their own office's requests, so they don't get an Office column
   const requestGrid = isAdmin
@@ -184,7 +172,7 @@ export default function Documents() {
     (async () => {
       try {
         const res = await fetch(`${API_URL}/api/drive/status`, {
-          headers: authHeaders,
+          credentials: "include",
         });
         const data = await res.json();
         if (!cancelled) setIsSharedOwner(!!data.isSharedOwner);
@@ -195,7 +183,7 @@ export default function Documents() {
     return () => {
       cancelled = true;
     };
-  }, [authHeaders]);
+  }, []);
 
   // Remove the "?drive=..." left in the URL after the Google redirect
   useEffect(() => {
@@ -212,7 +200,7 @@ export default function Documents() {
     (async () => {
       try {
         const res = await fetch(`${API_URL}/api/drive/shared`, {
-          headers: authHeaders,
+          credentials: "include",
           signal: controller.signal,
         });
         if (res.status === 503) {
@@ -230,7 +218,7 @@ export default function Documents() {
       }
     })();
     return () => controller.abort();
-  }, [activeTab, authHeaders]);
+  }, [activeTab]);
 
   // The Requests tab loads its own list
   useEffect(() => {
@@ -239,7 +227,7 @@ export default function Documents() {
     (async () => {
       try {
         const res = await fetch(`${API_URL}/api/requests`, {
-          headers: authHeaders,
+          credentials: "include",
           signal: controller.signal,
         });
         if (!res.ok) throw new Error("Failed to load requests");
@@ -253,12 +241,12 @@ export default function Documents() {
       }
     })();
     return () => controller.abort();
-  }, [activeTab, authHeaders]);
+  }, [activeTab]);
 
   const handleConnectDrive = async () => {
     try {
       const res = await fetch(`${API_URL}/api/drive/connect`, {
-        headers: authHeaders,
+        credentials: "include",
       });
       const data = await res.json();
       window.location.href = data.url;
@@ -277,7 +265,7 @@ export default function Documents() {
     try {
       const res = await fetch(`${API_URL}/api/drive/upload`, {
         method: "POST",
-        headers: authHeaders,
+        credentials: "include",
         body: formData,
       });
       if (!res.ok) throw new Error("Upload failed");
@@ -286,7 +274,7 @@ export default function Documents() {
       if (uploadRequest) {
         try {
           const refreshed = await fetch(`${API_URL}/api/requests`, {
-            headers: authHeaders,
+            credentials: "include",
           });
           if (!refreshed.ok) throw new Error("Failed to load requests");
           setRequests(await refreshed.json());
@@ -304,7 +292,7 @@ export default function Documents() {
   const fetchOffices = async () => {
     try {
       const res = await fetch(`${API_URL}/api/requests/offices`, {
-        headers: authHeaders,
+        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to load offices");
       setRequestOffices(await res.json());
@@ -319,7 +307,8 @@ export default function Documents() {
     try {
       const res = await fetch(`${API_URL}/api/requests`, {
         method: "POST",
-        headers: { ...authHeaders, "Content-Type": "application/json" },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
       const body = await res.json().catch(() => ({}));
@@ -343,7 +332,7 @@ export default function Documents() {
     try {
       const res = await fetch(`${API_URL}/api/requests/${r.id}`, {
         method: "DELETE",
-        headers: authHeaders,
+        credentials: "include",
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -367,7 +356,7 @@ export default function Documents() {
     try {
       const res = await fetch(`${API_URL}/api/drive/${doc.id}`, {
         method: "DELETE",
-        headers: authHeaders,
+        credentials: "include",
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -388,12 +377,7 @@ export default function Documents() {
     const left = Math.max(0, window.screenX + (window.outerWidth - w) / 2);
     const top = Math.max(0, window.screenY + (window.outerHeight - h) / 2);
 
-    let email = "";
-    try {
-      email = JSON.parse(localStorage.getItem("user"))?.email || "";
-    } catch {
-      // ignore bad saved user
-    }
+    const email = me.email || "";
     const url = new URL("https://drive.google.com/drive/my-drive");
     if (email) url.searchParams.set("authuser", email);
 

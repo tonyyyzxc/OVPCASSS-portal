@@ -106,6 +106,9 @@ router.delete("/:id", requireAuth, requireAdmin, async (req, res) => {
         .json({ error: "You can't remove your own account" });
     }
 
+    // Bump the version before deleting so any in-flight token is rejected.
+    await User.updateOne({ _id: id }, { $inc: { tokenVersion: 1 } });
+
     const user = await User.findByIdAndDelete(id);
     if (!user) return res.status(404).json({ error: "User not found" });
 

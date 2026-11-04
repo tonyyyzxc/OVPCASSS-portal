@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import { FadeIn, Skeleton, StreakBar } from "../components/loading";
+import { useAuth } from "../lib/authContext";
 import {
   ArrowLeft,
   Check,
@@ -18,10 +19,6 @@ const statusStyles = {
   Approved: "bg-green-50 text-green-700",
   Rejected: "bg-red-50 text-red-700",
 };
-
-const authHeaders = () => ({
-  Authorization: `Bearer ${localStorage.getItem("token")}`,
-});
 
 const getInitials = (name = "") =>
   name
@@ -42,14 +39,6 @@ const fmtTime = (iso) =>
         minute: "2-digit",
       })
     : "";
-
-const getSavedUser = () => {
-  try {
-    return JSON.parse(localStorage.getItem("user")) || {};
-  } catch {
-    return {};
-  }
-};
 
 const toolButton =
   "flex items-center gap-1.5 border border-black/10 text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-black/5";
@@ -79,7 +68,8 @@ function Avatar({ name, src, small }) {
 export default function DocumentDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const me = getSavedUser();
+  const { user } = useAuth();
+  const me = user || {};
 
   const [doc, setDoc] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -113,11 +103,11 @@ export default function DocumentDetail() {
       try {
         const [docRes, commentsRes] = await Promise.all([
           fetch(`${API_URL}/api/drive/${id}`, {
-            headers: authHeaders(),
+            credentials: "include",
             signal,
           }),
           fetch(`${API_URL}/api/drive/${id}/comments`, {
-            headers: authHeaders(),
+            credentials: "include",
             signal,
           }),
         ]);
@@ -162,7 +152,7 @@ export default function DocumentDetail() {
     (async () => {
       try {
         const res = await fetch(`${API_URL}/api/drive/${docId}/preview`, {
-          headers: authHeaders(),
+          credentials: "include",
           signal: controller.signal,
         });
         if (!res.ok) throw new Error("Preview failed");
@@ -194,7 +184,8 @@ export default function DocumentDetail() {
     try {
       const res = await fetch(`${API_URL}/api/drive/${id}/status`, {
         method: "PATCH",
-        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: next }),
       });
       const data = await res.json().catch(() => ({}));
@@ -221,7 +212,8 @@ export default function DocumentDetail() {
     try {
       const res = await fetch(`${API_URL}/api/drive/${id}/comments`, {
         method: "POST",
-        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
       });
       const data = await res.json().catch(() => ({}));
@@ -246,7 +238,7 @@ export default function DocumentDetail() {
     try {
       const res = await fetch(
         `${API_URL}/api/drive/${id}/comments/${comment.id}`,
-        { method: "DELETE", headers: authHeaders() },
+        { method: "DELETE", credentials: "include" },
       );
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not delete comment");

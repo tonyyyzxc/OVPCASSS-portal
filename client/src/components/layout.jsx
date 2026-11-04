@@ -4,6 +4,9 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import SidebarNav from "./sidebarNav";
 import TopBar from "./topBar";
 import { fadeTransition, StreakBar } from "./loading";
+import { useAuth } from "../lib/authContext";
+
+const API_URL = import.meta.env.VITE_API_URL;
 
 const titleMap = {
   dashboard: "Dashboard",
@@ -22,14 +25,7 @@ export default function Layout() {
   const [darkMode, setDarkMode] = useState(
     () => localStorage.getItem("theme") === "dark",
   );
-
-  const [user] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("user"));
-    } catch {
-      return null;
-    }
-  });
+  const { user, setUser, loading } = useAuth();
 
   useEffect(() => {
     document.title = `${titleMap[activeId] || "Dashboard"} | OVPCASSS`;
@@ -42,15 +38,34 @@ export default function Layout() {
 
   const handleSelect = (id) => navigate(`/${id}`);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (loggingOut) return;
     setLoggingOut(true);
+
+    try {
+      await fetch(`${API_URL}/api/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch (err) {
+      console.error("Logout failed:", err);
+    }
+
     window.setTimeout(() => {
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
+      setUser(null);
       navigate("/");
     }, 1500);
   };
+
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <p role="status" className="text-sm text-black/50">
+          Loading...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <MotionConfig reducedMotion="user">

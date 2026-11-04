@@ -16,10 +16,6 @@ import {
 
 const API_URL = import.meta.env.VITE_API_URL;
 
-const authHeaders = () => ({
-  Authorization: `Bearer ${localStorage.getItem("token")}`,
-});
-
 // Only these open in a new tab. Anything else (Word, Excel, and especially
 // HTML/SVG, which could run scripts) is downloaded instead.
 const PREVIEW_EXT = /\.(pdf|txt|png|jpe?g|gif|webp)$/i;
@@ -47,7 +43,7 @@ export default function AnnouncementDetail() {
     (async () => {
       try {
         const res = await fetch(`${API_URL}/api/announcements/${id}`, {
-          headers: authHeaders(),
+          credentials: "include",
           signal: controller.signal,
         });
         const data = await res.json();
@@ -67,7 +63,7 @@ export default function AnnouncementDetail() {
   const getBlob = async (file) => {
     const res = await fetch(
       `${API_URL}/api/announcements/${id}/files/${file.id}`,
-      { headers: authHeaders() },
+      { credentials: "include" },
     );
     if (!res.ok) throw new Error();
     return res.blob();
@@ -112,7 +108,8 @@ export default function AnnouncementDetail() {
     try {
       const res = await fetch(`${API_URL}/api/announcements/${id}/pin`, {
         method: "PATCH",
-        headers: { ...authHeaders(), "Content-Type": "application/json" },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pinned: !announcement.pinned }),
       });
       const data = await res.json();
@@ -129,7 +126,7 @@ export default function AnnouncementDetail() {
     try {
       const res = await fetch(`${API_URL}/api/announcements/${id}`, {
         method: "DELETE",
-        headers: authHeaders(),
+        credentials: "include",
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not delete");

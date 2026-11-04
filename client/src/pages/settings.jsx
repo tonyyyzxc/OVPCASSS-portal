@@ -12,6 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Skeleton, StreakBar } from "../components/loading";
+import { useAuth } from "../lib/authContext";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -66,13 +67,8 @@ const resizeImage = (file) =>
   });
 
 export default function Settings() {
-  const [user, setUser] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("user")) || {};
-    } catch {
-      return {};
-    }
-  });
+  const { user: authUser, setUser } = useAuth();
+  const user = authUser || {};
 
   const [activeTab, setActiveTab] = useState("profile");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -98,7 +94,6 @@ export default function Settings() {
     role: "staff",
   });
 
-  const token = localStorage.getItem("token");
   const initials = (user.name || user.email || "?")[0].toUpperCase();
   // True only for a photo the user uploaded (not the Google fallback).
   // Older saved sessions don't have the flag, so fall back to "has a picture".
@@ -113,7 +108,7 @@ export default function Settings() {
       setUsersError("");
       try {
         const res = await fetch(`${API_URL}/api/users`, {
-          headers: { Authorization: `Bearer ${token}` },
+          credentials: "include",
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Could not load users");
@@ -128,7 +123,7 @@ export default function Settings() {
       }
     };
     load();
-  }, [activeTab, token]);
+  }, [activeTab]);
 
   // Save the new picture state and tell the rest of the app (top bar) without a page reload.
   const applyPicture = (data) => {
@@ -137,9 +132,7 @@ export default function Settings() {
       picture: data.picture,
       hasCustomPicture: data.hasCustomPicture,
     };
-    localStorage.setItem("user", JSON.stringify(next));
     setUser(next);
-    window.dispatchEvent(new Event("user-updated"));
   };
 
   const handlePicture = async (e) => {
@@ -152,9 +145,9 @@ export default function Settings() {
       const picture = await resizeImage(file);
       const res = await fetch(`${API_URL}/api/auth/picture`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ picture }),
       });
@@ -180,9 +173,9 @@ export default function Settings() {
     try {
       const res = await fetch(`${API_URL}/api/auth/picture`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ picture: "" }),
       });
@@ -214,9 +207,9 @@ export default function Settings() {
     try {
       const res = await fetch(`${API_URL}/api/auth/password`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ currentPassword, newPassword }),
       });
@@ -227,10 +220,25 @@ export default function Settings() {
         return;
       }
 
-      setMessage("Password updated. You can now log in with it.");
+      setMessage("Password updated. Please log in again.");
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+
+      // The server revoked this session; clear the cookie and return to login.
+      try {
+        await fetch(`${API_URL}/api/auth/logout`, {
+          method: "POST",
+          credentials: "include",
+        });
+      } catch (logoutErr) {
+        console.error("Logout after password change failed:", logoutErr);
+      }
+
+      window.setTimeout(() => {
+        setUser(null);
+        window.location.href = "/";
+      }, 1200);
     } catch (err) {
       console.error(err);
       setError("Something went wrong. Try again.");
@@ -244,9 +252,9 @@ export default function Settings() {
     try {
       const res = await fetch(`${API_URL}/api/users`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(newUser),
       });
@@ -281,7 +289,7 @@ export default function Settings() {
     try {
       const res = await fetch(`${API_URL}/api/users/${u.id}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
       });
       const data = await res.json().catch(() => ({}));
 
