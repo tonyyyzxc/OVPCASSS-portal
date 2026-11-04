@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 import authRoutes from "./routes/auth.js";
@@ -15,7 +16,13 @@ const app = express();
 const port = 5000;
 const MONGODB_URL = process.env.MONGODB_URL;
 
-app.use(cors());
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL,
+    credentials: true,
+  }),
+);
+app.use(cookieParser());
 app.use(express.json());
 app.use("/api/drive", driveRoutes);
 app.use("/api/requests", requestRoutes);
