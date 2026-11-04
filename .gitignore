@@ -24,3 +24,5 @@ dist-ssr
 *.sw?
 
 .env
+
+Functional_Requirements.MD
