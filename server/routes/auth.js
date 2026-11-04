@@ -2,6 +2,7 @@ import express from "express";
 import { verifyGoogleToken } from "../utils/googleAuth.js";
 import { signToken, verifyToken } from "../utils/jwt.js";
 import { hashPassword, comparePassword } from "../utils/passwordHash.js";
+import { setSessionCookie, clearSessionCookie } from "../utils/sessionCookie.js";
 import User from "../models/users.js";
 import { requireAuth } from "../middleware/auth.js";
 
@@ -9,6 +10,28 @@ const router = express.Router();
 
 // Uploaded photo wins; otherwise fall back to the Google photo.
 const displayPicture = (u) => u.picture || u.googlePicture || "";
+
+const publicUser = (u) => ({
+  name: u.name,
+  office: u.office,
+  id: u._id,
+  email: u.email,
+  role: u.role,
+  status: u.status,
+  picture: displayPicture(u),
+  hasCustomPicture: !!u.picture,
+});
+
+const sessionToken = (user) =>
+  signToken(
+    {
+      id: user._id,
+      email: user.email,
+      role: user.role,
+      ver: user.tokenVersion ?? 0,
+    },
+    "7d",
+  );
 
 // POST /api/auth/google
 router.post("/google", async (req, res) => {
@@ -51,24 +74,9 @@ router.post("/google", async (req, res) => {
 
     if (changed) await user.save();
 
-    const token = signToken(
-      { id: user._id, email: user.email, role: user.role },
-      "7d",
-    );
+    setSessionCookie(res, sessionToken(user));
 
-    res.json({
-      token,
-      user: {
-        name: user.name,
-        office: user.office,
-        id: user._id,
-        email: user.email,
-        role: user.role,
-        status: user.status,
-        picture: displayPicture(user),
-        hasCustomPicture: !!user.picture,
-      },
-    });
+    res.json({ user: publicUser(user) });
   } catch (err) {
     console.error("Google auth error:", err);
     res.status(401).json({ error: "Google authentication failed" });
@@ -90,28 +98,41 @@ router.post("/login", async (req, res) => {
       return res.status(401).json({ error: "Invalid credentials" });
     }
 
-    const token = signToken(
-      { id: user._id, email: user.email, role: user.role },
-      "7d",
-    );
+    setSessionCookie(res, sessionToken(user));
 
-    res.json({
-      token,
-      user: {
-        name: user.name,
-        picture: displayPicture(user),
-        hasCustomPicture: !!user.picture,
-        office: user.office,
-        id: user._id,
-        email: user.email,
-        role: user.role,
-        status: user.status,
-      },
-    });
+    res.json({ user: publicUser(user) });
   } catch (err) {
     console.error("Login error:", err);
     res.status(500).json({ error: "Login failed" });
   }
+});
+
+// GET /api/auth/me  (restore the session on page load)
+router.get("/me", requireAuth, (req, res) => {
+  res.json({ user: publicUser(req.user) });
+});
+
+// POST /api/auth/logout  (revoke the current token and clear the cookie)
+router.post("/logout", async (req, res) => {
+  const token = req.cookies?.session;
+
+  if (token) {
+    try {
+      const decoded = verifyToken(token);
+      const user = await User.findById(decoded.id).select("tokenVersion");
+      if (user && (user.tokenVersion ?? 0) === (decoded.ver ?? 0)) {
+        await User.updateOne(
+          { _id: user._id },
+          { $inc: { tokenVersion: 1 } },
+        );
+      }
+    } catch (err) {
+      // An invalid or expired token has no session left to revoke.
+    }
+  }
+
+  clearSessionCookie(res);
+  res.json({ ok: true });
 });
 
 // POST /api/auth/password  (set or change the logged-in user's password)
@@ -139,7 +160,10 @@ router.post("/password", requireAuth, async (req, res) => {
     }
 
     user.passwordHash = await hashPassword(newPassword);
+    // Invalidate every session issued with the old password.
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
     await user.save();
+
     res.json({ message: "Password updated" });
   } catch (err) {
     console.error("Password update error:", err);
