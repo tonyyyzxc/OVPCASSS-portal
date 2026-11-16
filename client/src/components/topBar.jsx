@@ -38,7 +38,7 @@ export default function TopBar({
             />
           )}
         </button>
-        <div className="flex items-center gap-1.5 text-l">
+        <div className="flex items-center gap-1.5 text-lg">
           <span className="text-black/70 dark:text-white/70">OVPCASSS</span>
           <span className="text-black/30 dark:text-white/30">/</span>
           <span className="font-semibold text-black dark:text-white">
