@@ -81,14 +81,14 @@ function App() {
 
         <WovenBorder className="absolute bottom-0 left-0 right-0" /> */}
 
-        <p className="mb-3 text-s font-semibold tracking-widest text-yellow-400">
+        <p className="mb-3 text-sm font-semibold tracking-widest text-yellow-400">
           BukSU-OVPCASSS PORTAL
         </p>
         <h1 className="mb-4 max-w-md text-4xl font-semibold leading-tight">
           Office of the Vice President for Culture, Arts, Sports and Student
           Services
         </h1>
-        <p className="max-w-sm text-l6 font-mono leading-relaxed text-neutral-300">
+        <p className="max-w-sm text-lg font-mono leading-relaxed text-neutral-300">
           We serve. We support. We care.
         </p>
 
@@ -99,7 +99,7 @@ function App() {
       </div>
 
       {/* Right panel */}
-      <div className="flex flex-1 items-center justify-center stone-100 px-6 py-12">
+      <div className="flex flex-1 items-center justify-center bg-stone-100 px-6 py-12">
         <div className="w-full max-w-sm">
           <h1 className="mb-1 text-2xl font-semibold text-black">Welcome!</h1>
           <p className="mb-7 text-sm text-black">
