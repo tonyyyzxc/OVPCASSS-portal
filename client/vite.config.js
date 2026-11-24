@@ -7,6 +7,7 @@ import tailwindcss from "@tailwindcss/vite";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
+  envPrefix: ["VITE_", "RECAPTCHA_SITE_KEY"],
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {

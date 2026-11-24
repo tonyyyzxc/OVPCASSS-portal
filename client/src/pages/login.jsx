@@ -6,11 +6,106 @@ import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import { fadeTransition } from "../components/loading";
 
+const RECAPTCHA_SITE_KEY = import.meta.env.RECAPTCHA_SITE_KEY?.trim();
+let recaptchaScriptPromise;
+
+function loadRecaptcha() {
+  if (window.grecaptcha?.render) return Promise.resolve(window.grecaptcha);
+  if (recaptchaScriptPromise) return recaptchaScriptPromise;
+
+  recaptchaScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://www.google.com/recaptcha/api.js?render=explicit";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      if (!window.grecaptcha) return reject(new Error("reCAPTCHA did not load"));
+      window.grecaptcha.ready(() => resolve(window.grecaptcha));
+    };
+    script.onerror = () => reject(new Error("Could not load reCAPTCHA"));
+    document.head.appendChild(script);
+  }).catch((error) => {
+    recaptchaScriptPromise = null;
+    throw error;
+  });
+
+  return recaptchaScriptPromise;
+}
+
+function RecaptchaV2({ onChange, onLoadError, resetVersion }) {
+  const wrapperRef = useRef(null);
+  const containerRef = useRef(null);
+  const widgetIdRef = useRef(null);
+  const [scale, setScale] = useState(1);
+  const onChangeRef = useRef(onChange);
+  const onLoadErrorRef = useRef(onLoadError);
+  onChangeRef.current = onChange;
+  onLoadErrorRef.current = onLoadError;
+
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      setScale(Math.min(1.26, entry.contentRect.width / 304));
+    });
+    resizeObserver.observe(wrapper);
+    return () => resizeObserver.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadRecaptcha()
+      .then((grecaptcha) => {
+        if (cancelled || !containerRef.current || widgetIdRef.current !== null) return;
+        widgetIdRef.current = grecaptcha.render(containerRef.current, {
+          sitekey: RECAPTCHA_SITE_KEY,
+          callback: (token) => onChangeRef.current(token),
+          "expired-callback": () => onChangeRef.current(null),
+          "error-callback": () => onChangeRef.current(null),
+        });
+      })
+      .catch(() => {
+        if (!cancelled) onLoadErrorRef.current();
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (widgetIdRef.current === null || !window.grecaptcha?.reset) return;
+    window.grecaptcha.reset(widgetIdRef.current);
+    onChangeRef.current(null);
+  }, [resetVersion]);
+
+  return (
+    <div
+      ref={wrapperRef}
+      className="w-full"
+      style={{ height: `${78 * scale}px` }}
+    >
+      <div
+        ref={containerRef}
+        className="origin-top-left"
+        style={{
+          width: "304px",
+          height: "78px",
+          transform: `scale(${scale})`,
+        }}
+      />
+    </div>
+  );
+}
+
 function App() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [captchaToken, setCaptchaToken] = useState(null);
+  const [captchaResetVersion, setCaptchaResetVersion] = useState(0);
   const hiddenGoogleBtn = useRef(null);
 
   const API_URL = import.meta.env.VITE_API_URL;
@@ -22,12 +117,19 @@ function App() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    if (!captchaToken) {
+      setError("Please complete the reCAPTCHA check.");
+      return;
+    }
+    const submittedCaptchaToken = captchaToken;
+    setCaptchaToken(null);
+    setCaptchaResetVersion((version) => version + 1);
     try {
       const res = await fetch(`${API_URL}/api/auth/login`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, captchaToken: submittedCaptchaToken }),
       });
       const data = await res.json();
 
@@ -162,6 +264,20 @@ function App() {
               </button>
             </div>
 
+            <div className="mb-4">
+              {RECAPTCHA_SITE_KEY ? (
+                <RecaptchaV2
+                  onChange={setCaptchaToken}
+                  onLoadError={() => setError("Could not load reCAPTCHA. Check your connection and try again.")}
+                  resetVersion={captchaResetVersion}
+                />
+              ) : (
+                <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  Login verification is not configured. Set RECAPTCHA_SITE_KEY in client/.env and RECAPTCHA_SECRET_KEY in server/.env.
+                </p>
+              )}
+            </div>
+
             <div className="mb-5 text-right">
               <a
                 href="/forgot-password"
@@ -173,6 +289,7 @@ function App() {
 
             <button
               type="submit"
+              disabled={!RECAPTCHA_SITE_KEY}
               className="mb-5 h-11 w-full rounded-lg bg-black text-sm font-semibold text-white hover:bg-neutral-800"
             >
               Login

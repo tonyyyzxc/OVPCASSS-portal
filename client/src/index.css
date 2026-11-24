@@ -104,3 +104,9 @@
   --color-input: #2e2e2e;
   --color-ring: #f5f5f5;
 }
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

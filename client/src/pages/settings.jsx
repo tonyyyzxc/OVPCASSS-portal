@@ -315,7 +315,7 @@ export default function Settings() {
     "inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-black/10 dark:border-white/10 text-sm cursor-pointer hover:bg-black/5 dark:hover:bg-white/10";
   // Fixed columns for the Users table: avatar, user, office, role, status, delete.
   const userGrid =
-    "grid grid-cols-[36px_minmax(0,1fr)_120px_80px_70px_32px] gap-3 items-center";
+    "grid grid-cols-[36px_minmax(0,1fr)_120px_80px_70px_44px] gap-3 items-center";
 
   return (
     <MotionConfig reducedMotion="user">
@@ -390,7 +390,7 @@ export default function Settings() {
               )}
             </div>
 
-            <div className="flex gap-2 mt-5 text-black dark:text-white">
+            <div className="flex flex-wrap justify-center gap-3 mt-6 text-black dark:text-white">
               <label className={photoButtonClass}>
                 <Camera className="w-4 h-4" strokeWidth={1.75} />
                 {hasCustom ? "Change photo" : "Add photo"}
@@ -417,15 +417,15 @@ export default function Settings() {
               <p className="text-sm text-red-600 mt-3">{pictureError}</p>
             )}
 
-            <p className="flex items-center gap-1.5 text-xs text-black/50 dark:text-white/50 mt-5">
+            <p className="flex max-w-xs items-center justify-center gap-1.5 border-t border-black/10 dark:border-white/10 pt-5 mt-7 text-xs text-black/50 dark:text-white/50">
               <Lock className="w-3 h-3" strokeWidth={1.75} />
               Name, email, role and office are set by an admin.
             </p>
           </div>
 
           {/* Password (right) */}
-          <div className="p-8">
-            <h2 className="text-sm font-semibold text-black dark:text-white mb-5">
+          <div className="p-8 md:p-10">
+            <h2 className="text-sm font-semibold text-black dark:text-white mb-6">
               Password
             </h2>
 
@@ -680,11 +680,12 @@ export default function Settings() {
                         </span>
                       </div>
 
-                      <span className="text-xs text-black/50 dark:text-white/50">
+                      <span className="inline-flex items-center rounded-full border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 px-2 py-0.5 text-xs font-medium text-black/70 dark:text-white/70">
                         {u.status === "invited" ? "Invited" : "Active"}
                       </span>
 
                       {u.id !== user.id ? (
+                        <div className="flex h-full items-center justify-end border-l border-black/10 dark:border-white/10 pl-3">
                         <button
                           type="button"
                           onClick={() => handleRemoveUser(u)}
@@ -694,8 +695,9 @@ export default function Settings() {
                         >
                           <Trash2 className="w-4 h-4" strokeWidth={1.75} />
                         </button>
+                        </div>
                       ) : (
-                        <span />
+                        <div className="h-full border-l border-black/10 dark:border-white/10" />
                       )}
                     </div>
                   ))}

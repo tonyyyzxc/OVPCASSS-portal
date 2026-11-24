@@ -10,6 +10,7 @@ import {
   Pin,
   PinOff,
   Trash2,
+  Megaphone,
 } from "lucide-react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -28,6 +29,8 @@ const toolbarButton = (active) =>
   `w-8 h-8 flex items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10 ${
     active ? "bg-black/10 dark:bg-white/20" : ""
   }`;
+const primaryButtonClass =
+  "inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-yellow-400 px-4 text-sm font-semibold text-black transition-colors hover:bg-yellow-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-black";
 
 export default function Announcements() {
   const [announcements, setAnnouncements] = useState([]);
@@ -205,16 +208,16 @@ export default function Announcements() {
     <div
       key={a.id}
       onContextMenu={(e) => openMenu(e, a)}
-      className="bg-white border border-black/10 rounded-xl p-5"
+      className="group rounded-xl border border-black/10 bg-white p-5 transition duration-200 hover:-translate-y-0.5 hover:border-black/20 hover:shadow-md dark:border-white/10"
     >
       <Link
         to={`/announcements/${a.id}`}
-        className="font-semibold text-black hover:underline"
+        className="text-base font-semibold leading-snug text-black transition-colors group-hover:text-yellow-700 hover:underline dark:group-hover:text-yellow-400"
       >
         {a.title}
       </Link>
-      <p className="text-xs text-black/40 mt-1">{a.date}</p>
-      <div className="flex items-center justify-between mt-3">
+      <p className="mt-2 text-xs text-black/40">{a.date}</p>
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-black/5 pt-4 dark:border-white/10">
         <p className="text-xs text-black/50">
           Posted by {a.office || a.postedBy}
           {a.pinned && a.pinnedBy ? ` • Pinned by ${a.pinnedBy}` : ""}
@@ -234,20 +237,23 @@ export default function Announcements() {
     <div className="flex flex-col gap-4">
       {loading && <p role="status" className="sr-only">Loading...</p>}
       {loading ? (
-      <header className="flex items-center justify-between">
+      <header className="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-center">
         <h2 className="text-lg font-semibold text-black">Announcements</h2>
-        <button
+          <button
           onClick={() => setShowForm(true)}
-          className="flex items-center gap-2 bg-black text-white rounded-lg px-4 h-10 text-sm font-medium hover:bg-neutral-800"
+          className={primaryButtonClass}
         >
           <Plus className="w-4 h-4" strokeWidth={1.75} />
           New announcement
         </button>
       </header>
       ) : (
-      <motion.header initial={{ opacity: 0, y: -24 }} animate={{ opacity: 1, y: 0 }} transition={fadeTransition} className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-black">Announcements</h2>
-        <button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-black text-white rounded-lg px-4 h-10 text-sm font-medium hover:bg-neutral-800">
+      <motion.header initial={{ opacity: 0, y: -24 }} animate={{ opacity: 1, y: 0 }} transition={fadeTransition} className="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h2 className="text-lg font-semibold text-black">Announcements</h2>
+          <p className="mt-1 text-sm text-black/50">Updates and notices from across the offices.</p>
+        </div>
+        <button onClick={() => setShowForm(true)} className={primaryButtonClass}>
           <Plus className="w-4 h-4" strokeWidth={1.75} />
           New announcement
         </button>
@@ -256,11 +262,19 @@ export default function Announcements() {
 
       {error && <p className="text-sm text-red-600">{error}</p>}
       {!loading && !error && announcements.length === 0 && (
-        <p className="text-sm text-black/50">No announcements yet.</p>
+        <section className="flex min-h-[min(58vh,34rem)] flex-col items-center justify-center rounded-2xl border border-black/10 bg-white px-6 py-12 text-center dark:border-white/10">
+          <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-yellow-400/15 text-yellow-700 dark:text-yellow-400">
+            <Megaphone className="h-7 w-7" strokeWidth={1.6} aria-hidden="true" />
+          </div>
+          <h3 className="text-base font-semibold text-black">No announcements yet.</h3>
+          <p className="mt-2 max-w-sm text-sm leading-relaxed text-black/50">
+            New updates will appear here once they’re shared.
+          </p>
+        </section>
       )}
 
       {loading ? (
-        <div className="flex flex-col gap-4" aria-hidden="true">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
           {Array.from({ length: 3 }, (_, index) => (
             <div key={index} className="bg-white border border-black/10 rounded-xl p-5">
               <Skeleton className="h-5 w-2/3" />
@@ -277,24 +291,28 @@ export default function Announcements() {
       <>
       {/* Pinned announcements */}
       {pinned.length > 0 && (
-        <div className="flex flex-col gap-4">
-          <p className="flex items-center gap-2 text-sm font-medium text-black">
+        <section className="mb-8 flex flex-col gap-4">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-black">
             <Pin className="w-4 h-4" strokeWidth={1.75} />
             Pinned announcements
-          </p>
-          {pinned.map(renderCard)}
-        </div>
+          </h3>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {pinned.map(renderCard)}
+          </div>
+        </section>
       )}
 
       {/* Announcement feed */}
       {others.length > 0 && (
         <div className="flex flex-col gap-4">
           {pinned.length > 0 && (
-            <p className="text-sm font-medium text-black">
+            <h3 className="text-sm font-semibold text-black">
               Other announcements
-            </p>
+            </h3>
           )}
-          {others.map(renderCard)}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {others.map(renderCard)}
+          </div>
         </div>
       )}
       </>
@@ -348,11 +366,11 @@ export default function Announcements() {
       {/* New announcement form */}
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white border border-black/10 rounded-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <p className="font-semibold text-black">New announcement</p>
-              <button onClick={closeForm} aria-label="Close">
-                <X className="w-4 h-4 text-black/50" strokeWidth={1.75} />
+          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col gap-5 overflow-y-auto rounded-2xl border border-black/10 bg-white p-6 sm:p-7">
+            <div className="flex items-center justify-between border-b border-black/10 pb-4 dark:border-white/10">
+              <p className="text-lg font-semibold text-black">New announcement</p>
+              <button onClick={closeForm} aria-label="Close" className="rounded-lg p-2 text-black/50 transition-colors hover:bg-black/5 dark:hover:bg-white/10">
+                <X className="h-4 w-4" strokeWidth={1.75} />
               </button>
             </div>
 
@@ -361,10 +379,10 @@ export default function Announcements() {
               onChange={(e) => setTitle(e.target.value)}
               maxLength={200}
               placeholder="Title"
-              className={inputClass}
+              className={`${inputClass} h-11 outline-none transition focus:border-yellow-400 focus:ring-2 focus:ring-yellow-400/20`}
             />
-            <div className="border border-black/10 rounded-lg">
-              <div className="flex gap-1 p-1.5 border-b border-black/10">
+            <div className="overflow-hidden rounded-xl border border-black/10 dark:border-white/10">
+              <div className="flex gap-1 border-b border-black/10 bg-black/2 p-1.5 dark:border-white/10 dark:bg-white/3">
                 <button
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
@@ -400,7 +418,7 @@ export default function Announcements() {
               </div>
               <EditorContent
                 editor={editor}
-                className="px-3 py-2 text-sm max-h-80 overflow-y-auto [&_strong]:font-semibold [&_em]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_p]:min-h-5 [&_p+p]:mt-2 [&_p+ul]:mt-2 [&_ul+p]:mt-2"
+                className="max-h-80 overflow-y-auto px-4 py-3 text-sm [&_strong]:font-semibold [&_em]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_p]:min-h-5 [&_p+p]:mt-2 [&_p+ul]:mt-2 [&_ul+p]:mt-2"
               />
               <p
                 className={`text-xs text-right px-3 pb-2 ${
@@ -412,7 +430,7 @@ export default function Announcements() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <label className="flex items-center gap-2 text-sm text-black/70 cursor-pointer w-fit">
+              <label className="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium text-black/70 transition-colors hover:text-black dark:text-white/70 dark:hover:text-white">
                 <Paperclip className="w-4 h-4" strokeWidth={1.75} />
                 Attach files (up to {MAX_FILES})
                 <input
@@ -442,7 +460,7 @@ export default function Announcements() {
 
             {formError && <p className="text-sm text-red-600">{formError}</p>}
 
-            <div className="flex justify-end gap-2">
+              <div className="flex flex-col-reverse justify-end gap-2 border-t border-black/10 pt-4 sm:flex-row dark:border-white/10">
               <button
                 onClick={closeForm}
                 className="border border-black/10 rounded-lg px-4 h-10 text-sm font-medium hover:bg-black/5"
@@ -452,7 +470,7 @@ export default function Announcements() {
               <button
                 onClick={post}
                 disabled={posting}
-                className="bg-black text-white rounded-lg px-4 h-10 text-sm font-medium hover:bg-neutral-800 disabled:opacity-50"
+                className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 {posting ? "Posting..." : "Post announcement"}
               </button>

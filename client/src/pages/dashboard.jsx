@@ -149,7 +149,7 @@ export default function Dashboard() {
           </motion.header>
         )}
         {loading ? (
-          <div className="grid grid-cols-3 gap-4" aria-hidden="true">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-hidden="true">
             {visibleOffices.map((office) => (
               <div key={office.value || office.name} className="rounded-xl border border-black/10 bg-white p-4">
                 <div className="mb-3 flex items-start justify-between gap-2">
@@ -169,7 +169,7 @@ export default function Dashboard() {
           variants={staggerContainer}
           initial="hidden"
           animate="show"
-          className="grid grid-cols-3 gap-4"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
         >
           {visibleOffices.map((office) => (
             <motion.button
@@ -178,7 +178,7 @@ export default function Dashboard() {
               type="button"
               onClick={() => setSelectedOffice(office)}
               aria-label={`View ${office.name} overview`}
-              className="rounded-xl border border-black/10 bg-white p-4 text-left transition hover:border-black/25 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-black/30"
+              className="group rounded-xl border border-black/10 bg-white p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-black/25 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-black/30"
             >
               <div className="mb-3 flex items-start justify-between gap-2">
                 <span
@@ -187,25 +187,26 @@ export default function Dashboard() {
                 >
                   {office.icon}
                 </span>
-                <span className="whitespace-nowrap rounded-full bg-yellow-50 px-2 py-1 text-xs font-medium text-yellow-700">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-yellow-50 px-2.5 py-1 text-xs font-semibold text-yellow-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-yellow-500" aria-hidden="true" />
                   {pendingCount(office.value || office.name)} pending
                 </span>
               </div>
               <p className="mb-3 line-clamp-2 min-h-10 text-sm font-medium text-black">
                 {office.name}
               </p>
-              <div className="flex gap-6">
+              <div className="flex items-end justify-between border-t border-black/5 pt-3">
                 <div>
                   <p className="text-lg font-semibold text-black">
                     {staffCount(office.value || office.name)}
                   </p>
                   <p className="text-xs text-black/50">Staff assigned</p>
                 </div>
-                <div>
-                  <p className="text-lg font-semibold text-yellow-600">
+                <div className="text-right">
+                  <p className="text-2xl font-bold leading-none text-yellow-600">
                     {pendingCount(office.value || office.name)}
                   </p>
-                  <p className="text-xs text-black/50">Docs pending</p>
+                  <p className="mt-1 text-xs font-medium text-yellow-700">Docs pending</p>
                 </div>
               </div>
             </motion.button>
@@ -221,8 +222,8 @@ export default function Dashboard() {
       )}
 
       {loading ? (
-      <div className="grid grid-cols-3 gap-6" aria-hidden="true">
-        <section className="col-span-2 rounded-xl border border-black/10 bg-white p-5">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3" aria-hidden="true">
+        <section className="rounded-xl border border-black/10 bg-white p-5">
           <h2 className="mb-4 font-medium text-black">Recent documents</h2>
           <div className="divide-y divide-black/5">
             {Array.from({ length: 5 }, (_, index) => (
@@ -233,7 +234,7 @@ export default function Dashboard() {
             ))}
           </div>
         </section>
-        <div className="flex flex-col gap-6">
+        <div className="contents">
           <section className="rounded-xl border border-black/10 bg-white p-5">
             <h2 className="mb-4 font-medium text-black">Announcements</h2>
             <div className="divide-y divide-black/5">{Array.from({ length: 3 }, (_, index) => <div key={index} className="py-3"><Skeleton className="mb-2 h-4 w-full" /><Skeleton className="h-3 w-2/3" /></div>)}</div>
@@ -245,10 +246,9 @@ export default function Dashboard() {
         </div>
       </div>
       ) : (
-      <div className="grid grid-cols-3 gap-6">
-        <div className="col-span-2">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <FadeIn from="left" delay={0.15}>
-        <section className="col-span-2 rounded-xl border border-black/10 bg-white p-5">
+        <section className="rounded-xl border border-black/10 bg-white p-5">
           <h2 className="mb-4 font-medium text-black">Recent documents</h2>
           <div className="flex flex-col divide-y divide-black/5">
             {!loading && recentDocuments.length === 0 && (
@@ -260,7 +260,7 @@ export default function Dashboard() {
               <Link
                 key={doc.id}
                 to={`/documents/${doc.id}`}
-                className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center"
+                  className="flex flex-col justify-between gap-2 py-2.5 transition-colors hover:bg-black/[0.02] sm:flex-row sm:items-center"
               >
                 <div className="flex items-start gap-3">
                   <FileText
@@ -268,8 +268,8 @@ export default function Dashboard() {
                     size={18}
                   />
                   <div>
-                    <p className="text-sm font-medium text-black">{doc.name}</p>
-                    <p className="text-xs text-black/50">
+                    <p className="line-clamp-2 text-sm font-medium text-black">{doc.name}</p>
+                    <p className="mt-0.5 text-xs text-black/50">
                       {doc.office} · {doc.uploader}
                     </p>
                   </div>
@@ -287,11 +287,9 @@ export default function Dashboard() {
           </div>
         </section>
         </FadeIn>
-        </div>
 
         <FadeIn from="right" delay={0.15}>
-        <div className="flex flex-col gap-6">
-          <section className="rounded-xl border border-black/10 bg-white p-5">
+        <section className="rounded-xl border border-black/10 bg-white p-5">
             <h2 className="mb-4 font-medium text-black">Announcements</h2>
             <div className="flex flex-col divide-y divide-black/5">
               {!loading && recentAnnouncements.length === 0 && (
@@ -312,8 +310,11 @@ export default function Dashboard() {
                 </Link>
               ))}
             </div>
-          </section>
-          <section className="rounded-xl border border-black/10 bg-white p-5">
+        </section>
+        </FadeIn>
+
+        <FadeIn from="right" delay={0.2}>
+        <section className="rounded-xl border border-black/10 bg-white p-5">
             <h2 className="mb-4 font-medium text-black">Upcoming schedule</h2>
             <div className="flex flex-col divide-y divide-black/5">
               {!loading && upcomingSchedule.length === 0 && (
@@ -333,8 +334,7 @@ export default function Dashboard() {
                 );
               })}
             </div>
-          </section>
-        </div>
+        </section>
         </FadeIn>
       </div>
       )}

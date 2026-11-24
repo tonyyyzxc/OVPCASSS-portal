@@ -3,6 +3,7 @@ import { verifyGoogleToken } from "../utils/googleAuth.js";
 import { signToken, verifyToken } from "../utils/jwt.js";
 import { hashPassword, comparePassword } from "../utils/passwordHash.js";
 import { setSessionCookie, clearSessionCookie } from "../utils/sessionCookie.js";
+import { verifyRecaptchaToken } from "../utils/recaptcha.js";
 import User from "../models/users.js";
 import { requireAuth } from "../middleware/auth.js";
 
@@ -33,10 +34,30 @@ const sessionToken = (user) =>
     "7d",
   );
 
+async function requireLoginRecaptcha(req, res, token) {
+  if (!process.env.RECAPTCHA_SECRET_KEY?.trim()) {
+    res.status(503).json({ error: "Login verification is not configured" });
+    return false;
+  }
+
+  try {
+    const valid = await verifyRecaptchaToken(token, req.ip);
+    if (!valid) {
+      res.status(400).json({ error: "Complete the reCAPTCHA check and try again" });
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error("reCAPTCHA verification failed:", err.message);
+    res.status(503).json({ error: "Could not verify reCAPTCHA. Please try again" });
+    return false;
+  }
+}
+
 // POST /api/auth/google
 router.post("/google", async (req, res) => {
   try {
-    const { idToken } = req.body;
+    const { idToken } = req.body ?? {};
     const payload = await verifyGoogleToken(idToken);
 
     if (!payload.email_verified) {
@@ -86,7 +107,8 @@ router.post("/google", async (req, res) => {
 // POST /api/auth/login  (password-based, for invited users who set a password instead)
 router.post("/login", async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, captchaToken } = req.body ?? {};
+    if (!(await requireLoginRecaptcha(req, res, captchaToken))) return;
     const user = await User.findOne({ email: email.toLowerCase() });
 
     if (!user || !user.passwordHash) {

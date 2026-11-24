@@ -162,8 +162,8 @@ export default function Layout() {
             onViewProfile={() => navigate("/settings")}
             sidebarOpen={sidebarOpen}
             onToggleSidebar={() => setSidebarOpen((v) => !v)}
-            darkMode={darkMode}
-            onToggleDarkMode={() => setDarkMode((v) => !v)}
+            theme={darkMode ? "dark" : "light"}
+            onThemeChange={(theme) => setDarkMode(theme === "dark")}
           />
           <div className="flex-1 overflow-y-auto bg-black/2 dark:bg-black p-6">
             <Outlet />

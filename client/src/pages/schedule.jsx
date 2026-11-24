@@ -114,6 +114,9 @@ export default function Schedule() {
   const [events, setEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [scheduleError, setScheduleError] = useState("");
+  const [calendarSyncing, setCalendarSyncing] = useState(false);
+  const [calendarSyncMessage, setCalendarSyncMessage] = useState("");
+  const [calendarConnection, setCalendarConnection] = useState(null);
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const [view, setView] = useState("month");
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -160,6 +163,40 @@ export default function Schedule() {
     return () => controller.abort();
   }, [API_URL]);
 
+  useEffect(() => {
+    if (!isAdmin) return;
+    const controller = new AbortController();
+    fetch(`${API_URL}/api/schedule/google/status`, {
+      credentials: "include",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Could not load Calendar connection");
+        if (!controller.signal.aborted) setCalendarConnection(data);
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") setScheduleError(error.message);
+      });
+    return () => controller.abort();
+  }, [API_URL, isAdmin]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("calendar") === "connected") {
+      const syncStatus = params.get("sync");
+      setCalendarSyncMessage(
+        syncStatus === "partial"
+          ? "Google account connected; some schedule events could not be synced."
+          : syncStatus === "failed"
+            ? "Google account connected, but the schedule could not be synced."
+            : "Google account connected and schedule synced.",
+      );
+    } else if (params.get("calendar") === "error") {
+      setScheduleError("Could not connect Google Calendar. Please try again.");
+    }
+  }, []);
+
   const persistEvent = useCallback(async (method, path, values) => {
     setScheduleError("");
     const response = await fetch(`${API_URL}/api/schedule${path}`, {
@@ -174,6 +211,38 @@ export default function Schedule() {
     if (!response.ok) throw new Error(result.error || "Could not save schedule event");
     return result;
   }, [API_URL]);
+
+  const handleCalendarSync = async () => {
+    if (!calendarConnection?.connected) {
+      window.location.assign(`${API_URL}/api/schedule/google/connect`);
+      return;
+    }
+
+    setCalendarSyncing(true);
+    setCalendarSyncMessage("");
+    setScheduleError("");
+
+    try {
+      const response = await fetch(`${API_URL}/api/schedule/sync`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Could not sync Google Calendar");
+
+      setCalendarSyncMessage(
+        result.failed
+          ? `Synced ${result.synced} events; ${result.failed} could not be synced.`
+          : result.synced
+            ? `Synced ${result.synced} events to Google Calendar.`
+            : "Google Calendar is up to date.",
+      );
+    } catch (error) {
+      setScheduleError(error.message || "Could not sync Google Calendar");
+    } finally {
+      setCalendarSyncing(false);
+    }
+  };
 
   const filteredEvents = useMemo(() => {
     return events.filter((event) => {
@@ -338,6 +407,11 @@ export default function Schedule() {
           {scheduleError}
         </p>
       )}
+      {calendarSyncMessage && (
+        <p role="status" className="text-sm text-green-700 dark:text-green-400">
+          {calendarSyncMessage}
+        </p>
+      )}
       {/* Header */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
@@ -436,10 +510,37 @@ export default function Schedule() {
             New Event
           </Button>
 
-          <Button variant="outline" className="w-full sm:w-auto gap-2">
-            <RefreshCw className="h-4 w-4" />
-            Sync with Google Calendar
-          </Button>
+          {isAdmin && (
+            <div className="flex flex-wrap items-center gap-2">
+              {calendarConnection?.connected && (
+                <span className="text-xs text-muted-foreground">
+                  Syncing to {calendarConnection.connection.connectedEmail}
+                </span>
+              )}
+              <Button
+                variant="outline"
+                className="w-full gap-2 sm:w-auto"
+                onClick={handleCalendarSync}
+                disabled={calendarSyncing || !calendarConnection}
+              >
+                <RefreshCw className={`h-4 w-4 ${calendarSyncing ? "animate-spin" : ""}`} />
+                {calendarSyncing
+                  ? "Syncing..."
+                  : calendarConnection?.connected
+                    ? "Sync with Google Calendar"
+                    : "Sync Google Account"}
+              </Button>
+              {calendarConnection?.connected && (
+                <Button
+                  variant="ghost"
+                  className="w-full sm:w-auto"
+                  onClick={() => window.location.assign(`${API_URL}/api/schedule/google/connect`)}
+                >
+                  Change account
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

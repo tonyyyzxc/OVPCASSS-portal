@@ -9,6 +9,7 @@ const scheduleEventSchema = new mongoose.Schema(
     color: { type: String, default: "blue" },
     category: { type: String, required: true, trim: true },
     tags: { type: [String], default: [] },
+    googleEventId: { type: String, default: "" },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
