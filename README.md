@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="client/src/assets/ovpcasss-logo.png" alt="OVPCASSS logo" width="380" />
+<img src="client/src/assets/OVPCASSS.jpg" alt="OVPCASSS logo on a white background" width="500" />
 
 # OVPCASSS Portal
 
@@ -41,16 +41,16 @@ The portal is under active development. Core workflows are available, but **secu
 
 ## Technology stack
 
-| Area | Technologies |
-| --- | --- |
-| Frontend | React, Vite, React Router |
-| UI and styling | Tailwind CSS, Radix UI, Lucide, Motion |
-| Rich text and content | Tiptap, React Markdown |
-| Backend | Node.js, Express |
-| Database | MongoDB with Mongoose |
-| File storage | Google Drive API |
-| Calendar | Google Calendar API |
-| Authentication | Google OAuth, JWT-backed HttpOnly sessions, bcrypt, reCAPTCHA |
+| Area                  | Technologies                                                  |
+| --------------------- | ------------------------------------------------------------- |
+| Frontend              | React, Vite, React Router                                     |
+| UI and styling        | Tailwind CSS, Radix UI, Lucide, Motion                        |
+| Rich text and content | Tiptap, React Markdown                                        |
+| Backend               | Node.js, Express                                              |
+| Database              | MongoDB with Mongoose                                         |
+| File storage          | Google Drive API                                              |
+| Calendar              | Google Calendar API                                           |
+| Authentication        | Google OAuth, JWT-backed HttpOnly sessions, bcrypt, reCAPTCHA |
 
 ## Run locally
 
@@ -133,5 +133,4 @@ Open the local URL printed by Vite (typically `http://localhost:5173`). The Goog
 
 ## Collaboration
 
-Built for the needs of **Bukidnon State University's OVPCASSS** - the Office of the Vice President for Culture, Arts, Sports and Student Services - with the goal of making office services and coordination easier to access in one place.
-
+This system is a **student-developed project for Bukidnon State University's Office of the Vice President for Culture, Arts, Sports and Student Services (OVPCASSS)**. It is a collaboration between BukSU students and BukSU OVPCASSS, with students contributing to the design and development and the office providing the service context and needs the portal is intended to support.
