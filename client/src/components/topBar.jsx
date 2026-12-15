@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { LogOut, Menu, PanelLeft, Search, UserRound } from "lucide-react";
+import { Menu, PanelLeft, Search, UserRound } from "lucide-react";
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler";
 import {
   DropdownMenu,
@@ -17,7 +17,7 @@ const iconButton =
 
 const isMac = /mac|iphone|ipad/i.test(navigator.userAgent);
 
-export default function TopBar({ user, sidebarOpen, onToggleSidebar, onOpenDrawer, onSearch, theme, onThemeChange, onLogout }) {
+export default function TopBar({ user, sidebarOpen, onToggleSidebar, onOpenDrawer, onSearch, theme, onThemeChange }) {
   const navigate = useNavigate();
   return (
     <header className="flex h-16 shrink-0 items-center gap-2 border-b bg-card px-3 sm:px-5">
@@ -67,9 +67,6 @@ export default function TopBar({ user, sidebarOpen, onToggleSidebar, onOpenDrawe
             <DropdownMenuSeparator />
             <DropdownMenuItem className="gap-2 py-2" onSelect={() => navigate("/settings")}>
               <UserRound className="size-4" /> Profile and password
-            </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2 py-2" onSelect={onLogout}>
-              <LogOut className="size-4" /> Log out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

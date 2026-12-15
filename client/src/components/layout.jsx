@@ -118,7 +118,6 @@ export default function Layout() {
           onSearch={() => setSearchOpen(true)}
           theme={theme}
           onThemeChange={setTheme}
-          onLogout={logout}
         />
         <main ref={mainRef} id="main" tabIndex={-1} className="flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
           <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-8 sm:py-8">
