@@ -8,6 +8,7 @@ const requestSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true },
     note: { type: String, trim: true, default: "" },
     office: { type: String, required: true, trim: true },
+    dueDate: { type: String, default: "" }, // "YYYY-MM-DD", or "" for no deadline
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

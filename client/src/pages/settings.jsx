@@ -1,47 +1,35 @@
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Camera, Pencil, Trash2, UserPlus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
-  Camera,
-  Trash2,
-  Lock,
-  Eye,
-  EyeOff,
-  User,
-  Users,
-  Plus,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { Skeleton, StreakBar } from "../components/loading";
-import { useAuth } from "../lib/authContext";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import {
+  Avatar,
+  EmptyState,
+  ErrorNote,
+  Field,
+  PageHeader,
+  Panel,
+  SearchField,
+  Segments,
+  SkeletonRows,
+} from "@/components/common";
+import OfficeSelect from "@/components/officeSelect";
+import { api, clearCache, useResource } from "@/lib/api";
+import { useAuth } from "@/lib/authContext";
+import { useFeedback } from "@/lib/feedbackContext";
+import { plural } from "@/lib/format";
+import { officeName, officeShort } from "@/lib/offices";
 
-const API_URL = import.meta.env.VITE_API_URL;
-
-const officeOptions = [
-  {
-    acronym: "OVPCASSS",
-    name: "Office of the Vice President for Culture, Arts, Sports, and Student Services",
-    value: "OVPCASSS",
-  },
-  {
-    acronym: "CASDevU",
-    name: "Culture and the Arts, Sports Development Unit (CASDevU)",
-  },
-  {
-    acronym: "ISPS",
-    name: "Institutional Student Programs and Services (ISPS)",
-  },
-  {
-    acronym: "SLeDevU",
-    name: "Student Leadership and Development Unit (SLeDevU)",
-  },
-  {
-    acronym: "SWEU",
-    name: "Student Welfare and Engagement Unit (SWEU)",
-  },
-  { acronym: "MU", name: "Medical Unit" },
-  { acronym: "DU", name: "Dental Unit" },
-  { acronym: "DORM", name: "Dormitory" },
-];
+const EMPTY = [];
 
 // Crop to a centered square and shrink to 256px so the upload stays small.
 const resizeImage = (file) =>
@@ -54,661 +42,376 @@ const resizeImage = (file) =>
       canvas.width = size;
       canvas.height = size;
       const min = Math.min(img.width, img.height);
-      const sx = (img.width - min) / 2;
-      const sy = (img.height - min) / 2;
       canvas
         .getContext("2d")
-        .drawImage(img, sx, sy, min, min, 0, 0, size, size);
+        .drawImage(img, (img.width - min) / 2, (img.height - min) / 2, min, min, 0, 0, size, size);
       URL.revokeObjectURL(url);
       resolve(canvas.toDataURL("image/jpeg", 0.85));
     };
-    img.onerror = reject;
+    img.onerror = () => reject(new Error("That image couldn’t be read. Try a JPG or PNG."));
     img.src = url;
   });
 
-export default function Settings() {
-  const { user: authUser, setUser } = useAuth();
-  const user = authUser || {};
+function ProfilePanel() {
+  const { user, setUser } = useAuth();
+  const { toast } = useFeedback();
 
-  const [activeTab, setActiveTab] = useState("profile");
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [show, setShow] = useState({
-    current: false,
-    new: false,
-    confirm: false,
-  });
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const [pictureError, setPictureError] = useState("");
-  const [users, setUsers] = useState([]);
-  const [usersLoading, setUsersLoading] = useState(false);
-  const [usersLoaded, setUsersLoaded] = useState(false);
-  const usersHasLoadedRef = useRef(false);
-  const [usersError, setUsersError] = useState("");
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [newUser, setNewUser] = useState({
-    email: "",
-    office: "",
-    role: "staff",
-  });
-
-  const initials = (user.name || user.email || "?")[0].toUpperCase();
-  // True only for a photo the user uploaded (not the Google fallback).
-  // Older saved sessions don't have the flag, so fall back to "has a picture".
-  const hasCustom = user.hasCustomPicture ?? !!user.picture;
-  const isAdmin = user.role === "admin";
-
-  // Load the user list whenever the Users tab is opened.
-  useEffect(() => {
-    if (activeTab !== "users") return;
-    const load = async () => {
-      if (!usersHasLoadedRef.current) setUsersLoading(true);
-      setUsersError("");
-      try {
-        const res = await fetch(`${API_URL}/api/users`, {
-          credentials: "include",
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || "Could not load users");
-        setUsers(data);
-      } catch (err) {
-        console.error(err);
-        setUsersError(err.message || "Could not load users");
-      } finally {
-        setUsersLoading(false);
-        usersHasLoadedRef.current = true;
-        setUsersLoaded(true);
-      }
-    };
-    load();
-  }, [activeTab]);
-
-  // Save the new picture state and tell the rest of the app (top bar) without a page reload.
-  const applyPicture = (data) => {
-    const next = {
-      ...user,
-      picture: data.picture,
-      hasCustomPicture: data.hasCustomPicture,
-    };
-    setUser(next);
-  };
-
-  const handlePicture = async (e) => {
-    const input = e.target;
-    const file = input.files[0];
-    if (!file) return;
-    setPictureError("");
-
+  const savePicture = async (getPicture, message) => {
     try {
-      const picture = await resizeImage(file);
-      const res = await fetch(`${API_URL}/api/auth/picture`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ picture }),
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        setPictureError(data.error || "Could not update picture");
-        return;
-      }
-
-      applyPicture(data);
+      const data = await api("/api/auth/picture", { method: "POST", body: { picture: await getPicture() } });
+      setUser((u) => ({ ...u, ...data }));
+      toast(message);
     } catch (err) {
-      console.error(err);
-      setPictureError("Could not read that image. Try another file.");
-    } finally {
-      input.value = ""; // allow picking the same file again
+      toast(err.message, "error");
     }
   };
-
-  const handleRemove = async () => {
-    setPictureError("");
-
-    try {
-      const res = await fetch(`${API_URL}/api/auth/picture`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ picture: "" }),
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        setPictureError(data.error || "Could not remove picture");
-        return;
-      }
-
-      // Server returns the Google photo as the fallback (or "" if none)
-      applyPicture(data);
-    } catch (err) {
-      console.error(err);
-      setPictureError("Something went wrong. Try again.");
-    }
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setMessage("");
-    setError("");
-
-    if (newPassword !== confirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
-
-    try {
-      const res = await fetch(`${API_URL}/api/auth/password`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || "Could not update password");
-        return;
-      }
-
-      setMessage("Password updated. Please log in again.");
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-
-      // The server revoked this session; clear the cookie and return to login.
-      try {
-        await fetch(`${API_URL}/api/auth/logout`, {
-          method: "POST",
-          credentials: "include",
-        });
-      } catch (logoutErr) {
-        console.error("Logout after password change failed:", logoutErr);
-      }
-
-      window.setTimeout(() => {
-        setUser(null);
-        window.location.href = "/";
-      }, 1200);
-    } catch (err) {
-      console.error(err);
-      setError("Something went wrong. Try again.");
-    }
-  };
-
-  const handleAddUser = async (e) => {
-    e.preventDefault();
-    setUsersError("");
-
-    try {
-      const res = await fetch(`${API_URL}/api/users`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(newUser),
-      });
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        setUsersError(data.error || "Could not add user");
-        return;
-      }
-
-      setUsers((prev) => [data, ...prev]);
-      setNewUser({ email: "", office: "", role: "staff" });
-      setShowAddForm(false);
-      if (data.emailSent === false) {
-        setUsersError("User added, but the invite email couldn't be sent.");
-      }
-    } catch (err) {
-      console.error(err);
-      setUsersError("Something went wrong. Try again.");
-    }
-  };
-
-  const handleRemoveUser = async (u) => {
-    if (
-      !window.confirm(
-        `Remove ${u.name || u.email}? They will no longer be able to log in.`,
-      )
-    )
-      return;
-
-    setUsersError("");
-    try {
-      const res = await fetch(`${API_URL}/api/users/${u.id}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        setUsersError(data.error || "Could not remove user");
-        return;
-      }
-
-      setUsers((prev) => prev.filter((x) => x.id !== u.id));
-    } catch (err) {
-      console.error(err);
-      setUsersError("Something went wrong. Try again.");
-    }
-  };
-
-  const inputClass =
-    "w-full border border-black/10 dark:border-white/10 rounded-lg pl-3 pr-10 h-10 text-sm bg-white dark:bg-neutral-900 text-black dark:text-white outline-none focus:border-yellow-400";
-  const labelClass =
-    "block text-xs font-medium text-black dark:text-white mb-1.5";
-  const eyeClass =
-    "absolute right-3 top-1/2 -translate-y-1/2 text-black/50 dark:text-white/50 cursor-pointer";
-  const photoButtonClass =
-    "inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-black/10 dark:border-white/10 text-sm cursor-pointer hover:bg-black/5 dark:hover:bg-white/10";
-  // Fixed columns for the Users table: avatar, user, office, role, status, delete.
-  const userGrid =
-    "grid grid-cols-[36px_minmax(0,1fr)_120px_80px_70px_44px] gap-3 items-center";
 
   return (
-    <MotionConfig reducedMotion="user">
-    <motion.div className="max-w-4xl" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
-      {usersLoading && !usersLoaded && <p role="status" className="sr-only">Loading...</p>}
-      {/* Tabs */}
-      <div className="flex items-center gap-1 bg-black/5 rounded-lg p-1 w-fit mb-4">
-        <button
-          onClick={() => setActiveTab("profile")}
-          className={cn(
-            "flex items-center gap-1.5 px-3 h-8 rounded-md text-sm font-medium transition-colors",
-            activeTab === "profile"
-              ? "bg-white text-black shadow-sm"
-              : "text-black/60 hover:text-black",
-          )}
-        >
-          <User className="w-4 h-4" strokeWidth={1.75} />
-          Profile
-        </button>
-        {isAdmin && (
-          <button
-            onClick={() => setActiveTab("users")}
-            className={cn(
-              "flex items-center gap-1.5 px-3 h-8 rounded-md text-sm font-medium transition-colors",
-              activeTab === "users"
-                ? "bg-white text-black shadow-sm"
-                : "text-black/60 hover:text-black",
-            )}
-          >
-            <Users className="w-4 h-4" strokeWidth={1.75} />
-            Users
-          </button>
-        )}
+    <Panel className="p-6">
+      <h2 className="font-display text-lg font-semibold">Profile</h2>
+      <div className="mt-5 flex flex-wrap items-center gap-5">
+        <Avatar name={user.name || user.email} src={user.picture} className="size-20 text-2xl" />
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <label className="cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-ring">
+              <Camera /> {user.hasCustomPicture ? "Change photo" : "Add photo"}
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files[0];
+                  e.target.value = "";
+                  if (file) savePicture(() => resizeImage(file), "Photo saved");
+                }}
+              />
+            </label>
+          </Button>
+          {user.hasCustomPicture ? (
+            <Button variant="ghost" onClick={() => savePicture(() => "", "Photo removed")}>
+              Remove photo
+            </Button>
+          ) : null}
+        </div>
       </div>
+      <dl className="mt-6 grid grid-cols-[6rem_1fr] gap-y-3 border-t pt-5 text-sm">
+        <dt className="text-muted-foreground">Name</dt>
+        <dd className="wrap-break-word">{user.name || "Not set"}</dd>
+        <dt className="text-muted-foreground">Email</dt>
+        <dd className="wrap-anywhere">{user.email}</dd>
+        <dt className="text-muted-foreground">Office</dt>
+        <dd>{officeName(user.office) || "Not set"}</dd>
+        <dt className="text-muted-foreground">Role</dt>
+        <dd className="capitalize">{user.role}</dd>
+      </dl>
+      <p className="mt-5 text-sm text-muted-foreground">An admin can change your name, office and role.</p>
+    </Panel>
+  );
+}
 
-      {activeTab === "profile" && (
-        <div className="bg-white dark:bg-neutral-900 border border-black/10 dark:border-white/10 rounded-xl grid md:grid-cols-[1fr_1.2fr]">
-          {/* Profile (left) */}
-          <div className="flex flex-col items-center text-center p-8 md:border-r border-black/10 dark:border-white/10">
-            <div className="w-28 h-28 rounded-full bg-yellow-400 flex items-center justify-center overflow-hidden ring-1 ring-yellow-400/50 ring-offset-4 ring-offset-white dark:ring-offset-neutral-900">
-              {user.picture ? (
-                <img
-                  src={user.picture}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span className="text-black text-4xl font-semibold">
-                  {initials}
-                </span>
-              )}
-            </div>
+function PasswordPanel() {
+  const { toast } = useFeedback();
+  const [form, setForm] = useState({ currentPassword: "", newPassword: "", confirm: "" });
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const field = (name, autoComplete) => ({
+    id: name,
+    name,
+    autoComplete,
+    type: show ? "text" : "password",
+    value: form[name],
+    onChange: (e) => setForm((f) => ({ ...f, [name]: e.target.value })),
+  });
 
-            <h1 className="text-lg font-semibold text-black dark:text-white mt-5">
-              {user.name || "—"}
-            </h1>
-            <p className="text-xs text-black/60 dark:text-white/60 mt-1">
-              {user.email}
-            </p>
+  const submit = async (e) => {
+    e.preventDefault();
+    if (form.newPassword !== form.confirm) return setError("The two new passwords don’t match.");
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/auth/password", {
+        method: "POST",
+        body: { currentPassword: form.currentPassword, newPassword: form.newPassword },
+      });
+      toast("Password saved. Sign in again with the new one.");
+      clearCache();
+      window.setTimeout(() => {
+        window.location.href = "/";
+      }, 1500);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
 
-            <div className="flex gap-2 mt-3">
-              {user.role && (
-                <span className="text-xs px-2 py-0.5 rounded-full border border-black/10 dark:border-white/10 text-black dark:text-white">
-                  {user.role}
-                </span>
-              )}
-              {user.office && (
-                <span className="text-xs px-2 py-0.5 rounded-full border border-yellow-400/40 bg-yellow-400/10 text-yellow-600 dark:text-yellow-400">
-                  {user.office}
-                </span>
-              )}
-            </div>
+  return (
+    <Panel className="p-6">
+      <h2 className="font-display text-lg font-semibold">Password</h2>
+      <form onSubmit={submit} className="mt-5 space-y-4">
+        <ErrorNote error={error} />
+        <Field label="Current password" htmlFor="currentPassword" hint="Leave blank if you’ve only used Google to sign in.">
+          <Input {...field("currentPassword", "current-password")} />
+        </Field>
+        <Field label="New password" htmlFor="newPassword" hint="At least 8 characters.">
+          <Input {...field("newPassword", "new-password")} required minLength={8} />
+        </Field>
+        <Field label="Repeat new password" htmlFor="confirm">
+          <Input {...field("confirm", "new-password")} required />
+        </Field>
+        <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={show}
+            onChange={(e) => setShow(e.target.checked)}
+            className="size-4 accent-[var(--color-primary)]"
+          />
+          Show passwords
+        </label>
+        <Button type="submit" disabled={busy}>
+          {busy ? "Saving…" : "Save password"}
+        </Button>
+      </form>
+    </Panel>
+  );
+}
 
-            <div className="flex flex-wrap justify-center gap-3 mt-6 text-black dark:text-white">
-              <label className={photoButtonClass}>
-                <Camera className="w-4 h-4" strokeWidth={1.75} />
-                {hasCustom ? "Change photo" : "Add photo"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={handlePicture}
-                />
-              </label>
-              {hasCustom && (
-                <button
-                  type="button"
-                  onClick={handleRemove}
-                  className={`${photoButtonClass} text-red-600`}
-                >
-                  <Trash2 className="w-4 h-4" strokeWidth={1.75} />
-                  Remove photo
-                </button>
-              )}
-            </div>
+// Add a user, or change an existing one's name, office and role.
+function UserForm({ person, onClose, onSaved }) {
+  const [form, setForm] = useState({
+    email: person?.email ?? "",
+    name: person?.name ?? "",
+    office: person?.office ?? "",
+    role: person?.role ?? "staff",
+  });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (changes) => setForm((f) => ({ ...f, ...changes }));
 
-            {pictureError && (
-              <p className="text-sm text-red-600 mt-3">{pictureError}</p>
-            )}
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.office) return setError("Choose an office.");
+    setBusy(true);
+    setError("");
+    try {
+      onSaved(
+        await api(`/api/users${person ? `/${person.id}` : ""}`, { method: person ? "PATCH" : "POST", body: form }),
+      );
+      onClose();
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
 
-            <p className="flex max-w-xs items-center justify-center gap-1.5 border-t border-black/10 dark:border-white/10 pt-5 mt-7 text-xs text-black/50 dark:text-white/50">
-              <Lock className="w-3 h-3" strokeWidth={1.75} />
-              Name, email, role and office are set by an admin.
-            </p>
-          </div>
+  return (
+    <form onSubmit={submit} className="grid gap-5">
+      <DialogHeader>
+        <DialogTitle>{person ? `Edit ${person.name || person.email}` : "Add user"}</DialogTitle>
+        <DialogDescription>
+          {person ? person.email : "They’ll get an email invitation and sign in with Google using this address."}
+        </DialogDescription>
+      </DialogHeader>
+      <ErrorNote error={error} />
+      {person ? (
+        <Field label="Name" htmlFor="user-name">
+          <Input id="user-name" autoComplete="off" value={form.name} onChange={(e) => set({ name: e.target.value })} />
+        </Field>
+      ) : (
+        <Field label="Google email" htmlFor="user-email">
+          <Input
+            id="user-email"
+            type="email"
+            required
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="name@buksu.edu.ph"
+            value={form.email}
+            onChange={(e) => set({ email: e.target.value })}
+          />
+        </Field>
+      )}
+      <Field label="Office" htmlFor="user-office">
+        <OfficeSelect id="user-office" value={form.office} onChange={(office) => set({ office })} />
+      </Field>
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-medium">Role</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {[
+            ["staff", "Staff", "Sends files and adds events for their office"],
+            ["admin", "Admin", "Reviews files, requests documents, manages users"],
+          ].map(([value, label, detail]) => (
+            <label
+              key={value}
+              className="flex cursor-pointer gap-3 rounded-md border border-input p-3 text-sm has-checked:border-primary has-checked:bg-accent has-focus-visible:outline-2 has-focus-visible:outline-ring"
+            >
+              <input
+                type="radio"
+                name="role"
+                value={value}
+                checked={form.role === value}
+                onChange={() => set({ role: value })}
+                className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
+              />
+              <span>
+                <span className="block font-semibold">{label}</span>
+                <span className="text-[13px] text-muted-foreground">{detail}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={busy}>
+          {person ? (busy ? "Saving…" : "Save changes") : busy ? "Adding…" : "Add user"}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
 
-          {/* Password (right) */}
-          <div className="p-8 md:p-10">
-            <h2 className="text-sm font-semibold text-black dark:text-white mb-6">
-              Password
-            </h2>
+function UsersPanel() {
+  const { user: me, setUser } = useAuth();
+  const { toast, confirm } = useFeedback();
+  const { data, loading, error, setData, reload } = useResource("/api/users");
+  const [search, setSearch] = useState("");
+  const [dialog, setDialog] = useState({ open: false, person: null });
 
-            {error && (
-              <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg mb-4">
-                {error}
-              </p>
-            )}
-            {message && (
-              <p className="text-sm text-green-700 bg-green-50 px-3 py-2 rounded-lg mb-4">
-                {message}
-              </p>
-            )}
+  const query = search.trim().toLowerCase();
+  const people = (data ?? EMPTY).filter(
+    (u) => !query || [u.name, u.email, u.office].some((f) => f?.toLowerCase().includes(query)),
+  );
 
-            <form onSubmit={handleSubmit}>
-              <label className={labelClass}>Current password</label>
-              <div className="relative">
-                <input
-                  type={show.current ? "text" : "password"}
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className={inputClass}
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setShow((s) => ({ ...s, current: !s.current }))
-                  }
-                  className={eyeClass}
-                >
-                  {show.current ? (
-                    <EyeOff className="w-4 h-4" strokeWidth={1.75} />
-                  ) : (
-                    <Eye className="w-4 h-4" strokeWidth={1.75} />
-                  )}
-                </button>
-              </div>
-              <p className="text-xs text-black/50 dark:text-white/50 mt-1.5 mb-4">
-                Leave blank if you have never set one.
-              </p>
+  const remove = async (u) => {
+    const ok = await confirm({
+      title: `Remove ${u.name || u.email}?`,
+      description: "They won’t be able to sign in anymore. Files and announcements they posted stay.",
+      action: "Remove user",
+    });
+    if (!ok) return;
+    try {
+      await api(`/api/users/${u.id}`, { method: "DELETE" });
+      setData((list) => list.filter((x) => x.id !== u.id));
+      toast("User removed");
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  };
 
-              <label className={labelClass}>New password</label>
-              <div className="relative mb-4">
-                <input
-                  type={show.new ? "text" : "password"}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                  className={inputClass}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShow((s) => ({ ...s, new: !s.new }))}
-                  className={eyeClass}
-                >
-                  {show.new ? (
-                    <EyeOff className="w-4 h-4" strokeWidth={1.75} />
-                  ) : (
-                    <Eye className="w-4 h-4" strokeWidth={1.75} />
-                  )}
-                </button>
-              </div>
+  const saved = (row) => {
+    if (dialog.person) {
+      setData((list) => list.map((x) => (x.id === row.id ? { ...x, ...row } : x)));
+      if (row.id === me.id) setUser((u) => ({ ...u, name: row.name, office: row.office, role: row.role }));
+      return toast("Changes saved");
+    }
+    setData((list) => [row, ...(list ?? EMPTY)]);
+    if (row.emailSent === false)
+      toast("User added, but the invitation email didn’t send. Tell them to sign in with Google.", "error");
+    else toast(`Invitation sent to ${row.email}`);
+  };
 
-              <label className={labelClass}>Confirm new password</label>
-              <div className="relative mb-5">
-                <input
-                  type={show.confirm ? "text" : "password"}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  className={inputClass}
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setShow((s) => ({ ...s, confirm: !s.confirm }))
-                  }
-                  className={eyeClass}
-                >
-                  {show.confirm ? (
-                    <EyeOff className="w-4 h-4" strokeWidth={1.75} />
-                  ) : (
-                    <Eye className="w-4 h-4" strokeWidth={1.75} />
-                  )}
-                </button>
-              </div>
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <SearchField label="Search users" value={search} onChange={setSearch} />
+        <Button onClick={() => setDialog({ open: true, person: null })}>
+          <UserPlus /> Add user
+        </Button>
+      </div>
+      <ErrorNote error={error} onRetry={reload} />
+      <Panel>
+        {loading ? (
+          <SkeletonRows rows={5} />
+        ) : people.length === 0 ? (
+          <EmptyState title="No users match">Try a name, email or office.</EmptyState>
+        ) : (
+          <>
+            <p className="border-b px-5 py-3 text-sm text-muted-foreground">{plural(people.length, "user")}</p>
+            <ul className="divide-y">
+              {people.map((u) => (
+                <li key={u.id} className="flex items-center gap-4 px-5 py-3">
+                  <Avatar name={u.name || u.email} src={u.picture} className="size-9" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">
+                      {u.name || u.email}
+                      {u.id === me.id ? <span className="font-normal text-muted-foreground"> (you)</span> : null}
+                    </p>
+                    <p className="truncate text-sm text-muted-foreground">
+                      {u.name ? u.email : "Hasn’t signed in yet"}
+                      <span className="sm:hidden">, {officeShort(u.office)}</span>
+                    </p>
+                  </div>
+                  <span className="hidden w-28 text-sm sm:block">{officeShort(u.office)}</span>
+                  <span className="hidden w-16 text-sm capitalize sm:block">{u.role}</span>
+                  <span className="hidden w-16 text-sm text-muted-foreground md:block">
+                    {u.status === "invited" ? "Invited" : "Active"}
+                  </span>
+                  <div className="flex w-20 justify-end">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Edit ${u.name || u.email}`}
+                      onClick={() => setDialog({ open: true, person: u })}
+                    >
+                      <Pencil />
+                    </Button>
+                    {u.id !== me.id ? (
+                      <Button variant="ghost" size="icon" aria-label={`Remove ${u.name || u.email}`} onClick={() => remove(u)}>
+                        <Trash2 />
+                      </Button>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Panel>
+      <Dialog open={dialog.open} onOpenChange={(open) => setDialog((d) => ({ ...d, open }))}>
+        <DialogContent>
+          <UserForm
+            person={dialog.person}
+            onClose={() => setDialog((d) => ({ ...d, open: false }))}
+            onSaved={saved}
+          />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
 
-              <button
-                type="submit"
-                className="bg-yellow-400 text-black text-sm font-medium h-10 px-4 rounded-lg hover:bg-yellow-300 cursor-pointer"
-              >
-                Save password
-              </button>
-            </form>
-          </div>
+export default function Settings() {
+  const { user } = useAuth();
+  const isAdmin = user.role === "admin";
+  const [params, setParams] = useSearchParams();
+  const tab = isAdmin && params.get("tab") === "users" ? "users" : "account";
+
+  return (
+    <>
+      <PageHeader title="Settings" />
+      {isAdmin ? (
+        <Segments
+          label="Settings section"
+          className="w-fit"
+          value={tab}
+          onChange={(value) => setParams(value === "users" ? { tab: value } : {}, { replace: true })}
+          options={[
+            { value: "account", label: "Your account" },
+            { value: "users", label: "Users" },
+          ]}
+        />
+      ) : null}
+      {tab === "users" ? (
+        <UsersPanel />
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          <ProfilePanel />
+          <PasswordPanel />
         </div>
       )}
-
-      {activeTab === "users" && isAdmin && (
-        <div className="bg-white dark:bg-neutral-900 border border-black/10 dark:border-white/10 rounded-xl p-8">
-          <div className="flex items-center justify-between mb-5">
-            <h2 className="text-sm font-semibold text-black dark:text-white">
-              Users
-            </h2>
-            <button
-              type="button"
-              onClick={() => setShowAddForm((v) => !v)}
-              className="flex items-center gap-1.5 bg-yellow-400 text-black text-sm font-medium h-9 px-3 rounded-lg hover:bg-yellow-300 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" strokeWidth={1.75} />
-              Add user
-            </button>
-          </div>
-
-          {usersError && (
-            <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg mb-4">
-              {usersError}
-            </p>
-          )}
-
-          {showAddForm && (
-            <form
-              onSubmit={handleAddUser}
-              className="grid md:grid-cols-2 gap-4 mb-6 pb-6 border-b border-black/10 dark:border-white/10"
-            >
-              <div className="md:col-span-2">
-                <label className={labelClass}>Email</label>
-                <input
-                  type="email"
-                  value={newUser.email}
-                  onChange={(e) =>
-                    setNewUser((p) => ({ ...p, email: e.target.value }))
-                  }
-                  required
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>Office</label>
-                <select
-                  value={newUser.office}
-                  onChange={(e) =>
-                    setNewUser((p) => ({ ...p, office: e.target.value }))
-                  }
-                  required
-                  className={inputClass}
-                >
-                  <option value="" disabled>
-                    Select an office
-                  </option>
-                  {officeOptions.map((office) => (
-                    <option key={office.name} value={office.value || office.name}>
-                      {office.acronym} — {office.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className={labelClass}>Role</label>
-                <select
-                  value={newUser.role}
-                  onChange={(e) =>
-                    setNewUser((p) => ({ ...p, role: e.target.value }))
-                  }
-                  className={inputClass}
-                >
-                  <option value="staff">Staff</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </div>
-              <div className="md:col-span-2 flex items-center gap-2">
-                <button
-                  type="submit"
-                  className="bg-yellow-400 text-black text-sm font-medium h-10 px-4 rounded-lg hover:bg-yellow-300 cursor-pointer"
-                >
-                  Add user
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowAddForm(false)}
-                  className="h-10 px-4 rounded-lg border border-black/10 dark:border-white/10 text-sm text-black dark:text-white cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
-                >
-                  Cancel
-                </button>
-              </div>
-              <p className="md:col-span-2 text-xs text-black/50 dark:text-white/50">
-                They sign in with the Google button using this email. Their name
-                is filled in from Google on first sign-in.
-              </p>
-            </form>
-          )}
-
-          {usersLoading && !usersLoaded ? (
-            <div className="overflow-x-auto"><div className="min-w-[640px]"><div className={`${userGrid} pb-2`}><span /><span>User</span><span>Office</span><span>Role</span><span>Status</span><span /></div>{Array.from({ length: 5 }, (_, index) => <div key={index} className={`${userGrid} py-3`}><Skeleton className="h-9 w-9 rounded-full" /><Skeleton className="h-5 w-4/5" /><Skeleton className="h-5 w-4/5" /><Skeleton className="h-5 w-3/4" /><Skeleton className="h-5 w-3/4" /><Skeleton className="h-5 w-5" /></div>)}</div></div>
-          ) : users.length === 0 ? (
-            <p className="text-sm text-black/50 dark:text-white/50 py-6 text-center">
-              No users yet.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <div className="min-w-[640px]">
-                {/* Column headers */}
-                <div
-                  className={`${userGrid} pb-2 text-xs font-medium text-black/50 dark:text-white/50 border-b border-black/10 dark:border-white/10`}
-                >
-                  <span />
-                  <span>User</span>
-                  <span>Office</span>
-                  <span>Role</span>
-                  <span>Status</span>
-                  <span />
-                </div>
-
-                <div className="flex flex-col divide-y divide-black/5 dark:divide-white/10">
-                  {users.map((u) => (
-                    <div key={u.id} className={`${userGrid} py-3`}>
-                      <div className="w-9 h-9 rounded-full bg-yellow-400 flex items-center justify-center overflow-hidden">
-                        {u.picture ? (
-                          <img
-                            src={u.picture}
-                            alt=""
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <span className="text-black text-sm font-semibold">
-                            {(u.name || u.email)[0].toUpperCase()}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-black dark:text-white truncate">
-                          {u.name || "—"}
-                        </p>
-                        <p className="text-xs text-black/60 dark:text-white/60 truncate">
-                          {u.email}
-                        </p>
-                      </div>
-
-                      <div>
-                        {u.office && (
-                          <span className="inline-block max-w-full truncate align-middle text-xs px-2 py-0.5 rounded-full border border-yellow-400/40 bg-yellow-400/10 text-yellow-600 dark:text-yellow-400">
-                            {u.office}
-                          </span>
-                        )}
-                      </div>
-
-                      <div>
-                        <span className="text-xs px-2 py-0.5 rounded-full border border-black/10 dark:border-white/10 text-black dark:text-white">
-                          {u.role}
-                        </span>
-                      </div>
-
-                      <span className="inline-flex items-center rounded-full border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 px-2 py-0.5 text-xs font-medium text-black/70 dark:text-white/70">
-                        {u.status === "invited" ? "Invited" : "Active"}
-                      </span>
-
-                      {u.id !== user.id ? (
-                        <div className="flex h-full items-center justify-end border-l border-black/10 dark:border-white/10 pl-3">
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveUser(u)}
-                          className="p-2 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
-                          aria-label="Remove user"
-                          title="Remove user"
-                        >
-                          <Trash2 className="w-4 h-4" strokeWidth={1.75} />
-                        </button>
-                        </div>
-                      ) : (
-                        <div className="h-full border-l border-black/10 dark:border-white/10" />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-      <AnimatePresence>{activeTab === "users" && usersLoading && !usersLoaded && <StreakBar />}</AnimatePresence>
-    </motion.div>
-    </MotionConfig>
+    </>
   );
 }

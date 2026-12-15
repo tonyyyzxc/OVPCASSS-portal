@@ -1,568 +1,377 @@
-import { useState, useEffect } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { AnimatePresence, MotionConfig } from "motion/react";
-import { FadeIn, Skeleton, StreakBar } from "../components/loading";
-import { useAuth } from "../lib/authContext";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Check, ExternalLink, Maximize2, Trash2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
-  ArrowLeft,
-  Check,
-  X,
-  ExternalLink,
-  Maximize2,
-  Trash2,
-} from "lucide-react";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Avatar, EmptyState, ErrorNote, Field, FileIcon, Panel, Skeleton, StatusBadge } from "@/components/common";
+import { api, API_URL, useResource } from "@/lib/api";
+import { useAuth } from "@/lib/authContext";
+import { useFeedback } from "@/lib/feedbackContext";
+import { dateTime, timeAgo } from "@/lib/format";
+import { officeShort } from "@/lib/offices";
 
-const API_URL = import.meta.env.VITE_API_URL;
+function Preview({ doc }) {
+  const [preview, setPreview] = useState({ state: doc.previewKind === "none" ? "none" : "loading" });
 
-const statusStyles = {
-  Pending: "bg-yellow-50 text-yellow-700",
-  Approved: "bg-green-50 text-green-700",
-  Rejected: "bg-red-50 text-red-700",
-};
-
-const getInitials = (name = "") =>
-  name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase() || "?";
-
-const fmtTime = (iso) =>
-  iso
-    ? new Date(iso).toLocaleString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
+  useEffect(() => {
+    if (doc.previewKind === "none") return;
+    const controller = new AbortController();
+    let url = "";
+    fetch(`${API_URL}/api/drive/${doc.id}/preview`, { credentials: "include", signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Preview failed");
+        const blob = await res.blob();
+        url = URL.createObjectURL(blob);
+        setPreview({ state: "ready", url, isImage: blob.type.startsWith("image/") });
       })
-    : "";
+      .catch((err) => err.name !== "AbortError" && setPreview({ state: "error" }));
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [doc.id, doc.previewKind]);
 
-const toolButton =
-  "flex items-center gap-1.5 border border-black/10 text-xs font-medium px-3 py-1.5 rounded-lg hover:bg-black/5";
-
-// Profile photo, or the person's initials if they have none (or it fails to load).
-function Avatar({ name, src, small }) {
-  const [failed, setFailed] = useState(false);
   return (
-    <div
-      className={`${small ? "w-5 h-5 text-[10px]" : "w-8 h-8 text-xs"} rounded-full bg-black/5 flex items-center justify-center font-semibold text-black/70 shrink-0 overflow-hidden`}
-    >
-      {src && !failed ? (
-        <img
-          src={src}
-          alt=""
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-          className="w-full h-full object-cover"
-        />
-      ) : (
-        getInitials(name)
-      )}
-    </div>
+    <Panel className="overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b py-2 pr-2 pl-5">
+        <h2 className="font-display text-lg font-semibold">Preview</h2>
+        <div className="flex gap-1">
+          {preview.state === "ready" ? (
+            <Button asChild variant="ghost" size="sm">
+              <a href={preview.url} target="_blank" rel="noreferrer">
+                <Maximize2 /> Full size
+              </a>
+            </Button>
+          ) : null}
+          <Button asChild variant="ghost" size="sm">
+            <a href={doc.link} target="_blank" rel="noreferrer">
+              <ExternalLink /> Open in Drive
+            </a>
+          </Button>
+        </div>
+      </div>
+      <div className="flex h-[70vh] items-center justify-center bg-muted/50">
+        {preview.state === "ready" ? (
+          preview.isImage ? (
+            <img src={preview.url} alt={doc.name} className="max-h-full max-w-full object-contain" />
+          ) : (
+            <iframe src={preview.url} title={doc.name} className="size-full border-0 bg-white scheme-light" />
+          )
+        ) : preview.state === "loading" ? (
+          <p role="status" className="animate-pulse text-sm text-muted-foreground">
+            {doc.previewKind === "convert" ? "Converting the file for preview…" : "Loading preview…"}
+          </p>
+        ) : (
+          <EmptyState title={preview.state === "error" ? "The preview didn’t load" : "No preview for this file type"}>
+            Open the file in Google Drive to read it.
+          </EmptyState>
+        )}
+      </div>
+      {doc.previewKind === "convert" && preview.state === "ready" ? (
+        <p className="border-t px-5 py-2.5 text-[13px] text-muted-foreground">
+          Shown as a PDF, so the layout may differ slightly from the original.
+        </p>
+      ) : null}
+    </Panel>
+  );
+}
+
+function RejectDialog({ open, onClose, onReject, busy }) {
+  const [reason, setReason] = useState("");
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-w-md">
+        <form
+          className="grid gap-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onReject(reason.trim());
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Reject this document?</DialogTitle>
+            <DialogDescription>Your reason is added to the comments so the office knows what to fix.</DialogDescription>
+          </DialogHeader>
+          <Field label="What needs to change?" htmlFor="reject-reason">
+            <Textarea
+              id="reject-reason"
+              required
+              rows={3}
+              maxLength={2000}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="destructive" disabled={busy}>
+              {busy ? "Rejecting…" : "Reject document"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Detail({ id }) {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { toast, confirm } = useFeedback();
+  const { data: doc, error, loading, setData: setDoc, reload } = useResource(`/api/drive/${id}`);
+  const thread = useResource(`/api/drive/${id}/comments`);
+  const [saving, setSaving] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [text, setText] = useState("");
+  const [posting, setPosting] = useState(false);
+
+  const comments = thread.data?.comments ?? [];
+  const pictures = thread.data?.pictures ?? {};
+
+  const addComment = async (message) => {
+    const { picture, ...row } = await api(`/api/drive/${id}/comments`, { method: "POST", body: { text: message } });
+    thread.setData((t) => ({
+      comments: [...(t?.comments ?? []), row],
+      pictures: picture ? { ...t?.pictures, [row.authorId]: picture } : (t?.pictures ?? {}),
+    }));
+  };
+
+  const decide = async (status, reason) => {
+    setSaving(true);
+    try {
+      const data = await api(`/api/drive/${id}/status`, { method: "PATCH", body: { status } });
+      setDoc((d) => ({ ...d, status: data.status, reviewedBy: data.reviewedBy, reviewedAt: data.reviewedAt }));
+      setRejecting(false);
+      toast(status === "Pending" ? "Moved back to review" : `Document ${status.toLowerCase()}`);
+      if (reason) await addComment(reason);
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const postComment = async (e) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    setPosting(true);
+    try {
+      await addComment(text.trim());
+      setText("");
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  const deleteComment = async (c) => {
+    if (!(await confirm({ title: "Delete this comment?", description: "It will be removed for everyone.", action: "Delete comment" })))
+      return;
+    try {
+      await api(`/api/drive/${id}/comments/${c.id}`, { method: "DELETE" });
+      thread.setData((t) => ({ ...t, comments: t.comments.filter((x) => x.id !== c.id) }));
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  };
+
+  const remove = async () => {
+    const ok = await confirm({
+      title: "Delete this document?",
+      description: `“${doc.name}” and its comments will be removed here and from Google Drive. This can’t be undone.`,
+      action: "Delete document",
+    });
+    if (!ok) return;
+    try {
+      await api(`/api/drive/${id}`, { method: "DELETE" });
+      toast("Document deleted");
+      navigate("/documents", { replace: true });
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  };
+
+  const back = (
+    <Link to="/documents" className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
+      <ArrowLeft aria-hidden="true" className="size-4" /> All documents
+    </Link>
+  );
+
+  if (loading)
+    return (
+      <>
+        {back}
+        <Skeleton className="h-10 w-2/3" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <Skeleton className="h-[70vh]" />
+          <Skeleton className="h-80" />
+        </div>
+      </>
+    );
+  if (!doc)
+    return (
+      <>
+        {back}
+        <ErrorNote error={error} onRetry={reload} />
+      </>
+    );
+
+  return (
+    <>
+      {back}
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 gap-3">
+          <FileIcon name={doc.name} className="mt-1 size-7" />
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl leading-tight font-semibold wrap-anywhere sm:text-3xl">{doc.name}</h1>
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+              <Avatar name={doc.uploader} src={doc.uploaderPicture} className="size-5 text-[10px]" />
+              {doc.uploader} from {officeShort(doc.office)}, {timeAgo(doc.modifiedAt)}
+            </p>
+          </div>
+        </div>
+        {doc.canDelete ? (
+          <Button variant="outline" onClick={remove}>
+            <Trash2 /> Delete
+          </Button>
+        ) : null}
+      </header>
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <Preview doc={doc} />
+
+        <div className="space-y-6">
+          <Panel className="p-5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-display text-lg font-semibold">Review</h2>
+              <StatusBadge status={doc.status} />
+            </div>
+            {doc.reviewedBy && doc.status !== "Pending" ? (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {doc.status} by {doc.reviewedBy}
+                {doc.reviewedAt ? ` on ${dateTime(doc.reviewedAt)}` : ""}
+              </p>
+            ) : null}
+            {doc.canReview ? (
+              doc.status === "Pending" ? (
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <Button disabled={saving} onClick={() => decide("Approved")}>
+                    <Check /> Approve
+                  </Button>
+                  <Button variant="outline" disabled={saving} onClick={() => setRejecting(true)}>
+                    <X /> Reject
+                  </Button>
+                </div>
+              ) : (
+                <Button variant="outline" className="mt-4 w-full" disabled={saving} onClick={() => decide("Pending")}>
+                  Move back to review
+                </Button>
+              )
+            ) : doc.status === "Pending" ? (
+              <p className="mt-2 text-sm text-muted-foreground">An admin will approve or reject this file.</p>
+            ) : null}
+
+            {doc.request || doc.notes ? (
+              <dl className="mt-5 space-y-3 border-t pt-4 text-sm">
+                {doc.request ? (
+                  <div>
+                    <dt className="text-muted-foreground">Answers the request</dt>
+                    <dd className="mt-0.5 font-medium wrap-break-word">{doc.request.title}</dd>
+                    {doc.request.note ? <dd className="mt-0.5 whitespace-pre-wrap">{doc.request.note}</dd> : null}
+                  </div>
+                ) : null}
+                {doc.notes ? (
+                  <div>
+                    <dt className="text-muted-foreground">Note from the uploader</dt>
+                    <dd className="mt-0.5 wrap-break-word whitespace-pre-wrap">{doc.notes}</dd>
+                  </div>
+                ) : null}
+              </dl>
+            ) : null}
+          </Panel>
+
+          <Panel>
+            <h2 className="border-b px-5 py-4 font-display text-lg font-semibold">Comments</h2>
+            {comments.length ? (
+              <ul className="max-h-[45vh] space-y-5 overflow-y-auto p-5">
+                {comments.map((c) => (
+                  <li key={c.id} className="flex gap-3">
+                    <Avatar name={c.name} src={pictures[c.authorId]} />
+                    <div className="min-w-0 flex-1 text-sm">
+                      <div className="flex items-start justify-between gap-2">
+                        <p>
+                          <span className="font-semibold">{c.name}</span>{" "}
+                          <span className="text-[13px] text-muted-foreground">{timeAgo(c.time)}</span>
+                        </p>
+                        {c.canDelete ? (
+                          <button
+                            type="button"
+                            onClick={() => deleteComment(c)}
+                            aria-label="Delete comment"
+                            className="-m-1 rounded p-1.5 text-muted-foreground hover:text-rejected"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        ) : null}
+                      </div>
+                      <p className="mt-0.5 wrap-break-word whitespace-pre-wrap">{c.text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-5 pt-5 text-sm text-muted-foreground">
+                {thread.loading ? "Loading comments…" : "No comments yet."}
+              </p>
+            )}
+            {doc.canComment ? (
+              <form onSubmit={postComment} className="space-y-2 p-5">
+                <Textarea
+                  aria-label="Write a comment"
+                  placeholder="Write a comment…"
+                  rows={2}
+                  maxLength={2000}
+                  className="min-h-16"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) postComment(e);
+                  }}
+                />
+                <Button type="submit" size="sm" disabled={posting || !text.trim()}>
+                  {posting ? "Posting…" : `Comment as ${(user.name || user.email).split(/[\s@]/)[0]}`}
+                </Button>
+              </form>
+            ) : (
+              <p className="p-5 pt-3 text-sm text-muted-foreground">Only admins and the uploader can comment.</p>
+            )}
+          </Panel>
+        </div>
+      </div>
+
+      <RejectDialog
+        key={rejecting}
+        open={rejecting}
+        busy={saving}
+        onClose={() => setRejecting(false)}
+        onReject={(reason) => decide("Rejected", reason)}
+      />
+    </>
   );
 }
 
 export default function DocumentDetail() {
   const { id } = useParams();
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const me = user || {};
-
-  const [doc, setDoc] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
-
-  // state: "loading" | "ready" | "error" | "none"
-  const [preview, setPreview] = useState({
-    state: "loading",
-    url: "",
-    isImage: false,
-    docId: "",
-  });
-
-  const [comments, setComments] = useState([]);
-  const [newComment, setNewComment] = useState("");
-  const [isPosting, setIsPosting] = useState(false);
-  const [deletingId, setDeletingId] = useState("");
-  const [pictures, setPictures] = useState({}); // author id -> photo
-
-  const goBack = () =>
-    window.history.length > 1 ? navigate(-1) : navigate("/documents");
-
-  // Load the document and its comments
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-
-    (async () => {
-      setError("");
-      try {
-        const [docRes, commentsRes] = await Promise.all([
-          fetch(`${API_URL}/api/drive/${id}`, {
-            credentials: "include",
-            signal,
-          }),
-          fetch(`${API_URL}/api/drive/${id}/comments`, {
-            credentials: "include",
-            signal,
-          }),
-        ]);
-
-        if (docRes.status === 404) throw new Error("Document not found");
-        if (docRes.status === 503)
-          throw new Error("The shared drive isn't connected right now");
-        if (!docRes.ok) throw new Error("Failed to load document");
-
-        setDoc(await docRes.json());
-        if (commentsRes.ok) {
-          const body = await commentsRes.json();
-          setComments(body.comments || []);
-          setPictures(body.pictures || {});
-        }
-      } catch (err) {
-        if (err.name === "AbortError") return;
-        console.error(err);
-        setError(err.message);
-      } finally {
-        if (!signal.aborted) setIsLoading(false);
-      }
-    })();
-
-    return () => controller.abort();
-  }, [id]);
-
-  // Load the preview file (PDF / image / text, or Office converted to PDF)
-  const docId = doc?.id;
-  const previewKind = doc?.previewKind;
-  const currentPreview = preview.docId === docId
-    ? preview
-    : { state: "loading", url: "", isImage: false };
-  const previewState = previewKind === "none" ? "none" : currentPreview.state;
-  useEffect(() => {
-    if (!docId) return;
-    if (previewKind === "none") return;
-
-    const controller = new AbortController();
-    let objectUrl = "";
-
-    (async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/drive/${docId}/preview`, {
-          credentials: "include",
-          signal: controller.signal,
-        });
-        if (!res.ok) throw new Error("Preview failed");
-        const blob = await res.blob();
-        objectUrl = URL.createObjectURL(blob);
-        setPreview({
-          state: "ready",
-          url: objectUrl,
-          isImage: blob.type.startsWith("image/"),
-          docId,
-        });
-      } catch (err) {
-        if (err.name === "AbortError") return;
-        console.error(err);
-        setPreview({ state: "error", url: "", isImage: false, docId });
-      }
-    })();
-
-    return () => {
-      controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [docId, previewKind]);
-
-  const updateStatus = async (next) => {
-    if (!doc || doc.status === next) return;
-    setIsSaving(true);
-    setError("");
-    try {
-      const res = await fetch(`${API_URL}/api/drive/${id}/status`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: next }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Failed to update status");
-      setDoc((d) => ({
-        ...d,
-        status: data.status,
-        reviewedBy: data.reviewedBy,
-        reviewedAt: data.reviewedAt,
-      }));
-    } catch (err) {
-      console.error(err);
-      setError(err.message);
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handlePostComment = async () => {
-    const text = newComment.trim();
-    if (!text || isPosting) return;
-    setIsPosting(true);
-    setError("");
-    try {
-      const res = await fetch(`${API_URL}/api/drive/${id}/comments`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Could not post comment");
-      const { picture, ...row } = data;
-      setComments((prev) => [...prev, row]);
-      if (picture)
-        setPictures((prev) => ({ ...prev, [row.authorId]: picture }));
-      setNewComment("");
-    } catch (err) {
-      console.error(err);
-      setError(err.message);
-    } finally {
-      setIsPosting(false);
-    }
-  };
-
-  const handleDeleteComment = async (comment) => {
-    if (!window.confirm("Delete this comment?")) return;
-    setDeletingId(comment.id);
-    setError("");
-    try {
-      const res = await fetch(
-        `${API_URL}/api/drive/${id}/comments/${comment.id}`,
-        { method: "DELETE", credentials: "include" },
-      );
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Could not delete comment");
-      setComments((prev) => prev.filter((c) => c.id !== comment.id));
-    } catch (err) {
-      console.error(err);
-      setError(err.message);
-    } finally {
-      setDeletingId("");
-    }
-  };
-
-  const backButton = (
-    <button
-      onClick={goBack}
-      className="flex items-center gap-1.5 text-sm text-black/60 hover:text-black w-fit"
-    >
-      <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
-      Back to documents
-    </button>
-  );
-
-  if (isLoading) {
-    return (
-      <MotionConfig reducedMotion="user">
-      <div className="flex flex-col gap-6">
-        {backButton}
-        <p role="status" className="sr-only">Loading...</p>
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start"><div className="flex flex-col gap-6"><Skeleton className="h-48 w-full" /><Skeleton className="h-[70vh] w-full" /></div><Skeleton className="h-96 w-full" /></div>
-        <AnimatePresence><StreakBar /></AnimatePresence>
-      </div>
-      </MotionConfig>
-    );
-  }
-
-  if (!doc) {
-    return (
-      <div className="flex flex-col gap-6">
-        {backButton}
-        <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg w-fit">
-          {error || "Document not found"}
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <MotionConfig reducedMotion="user">
-    <div className="flex flex-col gap-6">
-      {backButton}
-
-      {error && (
-        <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg w-fit">
-          {error}
-        </p>
-      )}
-
-      <FadeIn from="bottom" delay={0.3}><div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
-        {/* Left: file info + preview */}
-        <div className="flex flex-col gap-6 min-w-0">
-          <div className="bg-white border border-black/10 rounded-xl p-5">
-            <div className="flex items-start gap-3">
-              <span className="text-green-600 text-lg mt-0.5">▲</span>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="font-semibold text-black wrap-break-word min-w-0">
-                    {doc.name}
-                  </p>
-                  <span className="text-sm text-black/50 shrink-0">
-                    {doc.date}
-                  </span>
-                </div>
-                <p className="text-sm text-black/50 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                  <span>Uploaded by</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Avatar
-                      small
-                      name={doc.uploader}
-                      src={doc.uploaderPicture}
-                    />
-                    {doc.uploader}
-                  </span>
-                  <span className="text-xs bg-black/5 text-black/50 px-1.5 py-0.5 rounded">
-                    {doc.office}
-                  </span>
-                </p>
-
-                <span
-                  className={`inline-block text-xs font-medium px-2 py-1 rounded-full mt-3 ${statusStyles[doc.status] ?? ""}`}
-                >
-                  {doc.status}
-                </span>
-              </div>
-            </div>
-
-            {doc.request && (
-              <div className="mt-4 pt-4 border-t border-black/10">
-                <p className="text-xs font-medium text-black/40 mb-1">
-                  Requested document
-                </p>
-                <p className="text-sm font-medium text-black">
-                  {doc.request.title}
-                </p>
-                {doc.request.note && (
-                  <p className="text-sm text-black/70 whitespace-pre-wrap wrap-break-word mt-0.5">
-                    {doc.request.note}
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="mt-4 pt-4 border-t border-black/10">
-              <p className="text-xs font-medium text-black/40 mb-1">
-                Note from uploader
-              </p>
-              {doc.notes ? (
-                <p className="text-sm text-black/70 whitespace-pre-wrap wrap-break-word">
-                  {doc.notes}
-                </p>
-              ) : (
-                <p className="text-sm text-black/40">No note attached.</p>
-              )}
-            </div>
-          </div>
-
-          <div className="bg-white border border-black/10 rounded-xl overflow-hidden">
-            <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-black/10">
-              <span className="text-sm font-medium text-black">Preview</span>
-              <div className="flex items-center gap-2 shrink-0">
-                {previewState === "ready" && (
-                  <a
-                    href={currentPreview.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={toolButton}
-                  >
-                    <Maximize2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    Open in new tab
-                  </a>
-                )}
-                <a
-                  href={doc.link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={toolButton}
-                >
-                  <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  Open in Drive
-                </a>
-              </div>
-            </div>
-
-            <div className="h-[70vh] flex items-center justify-center bg-black/2">
-              {previewState === "loading" && (
-                <div className="flex flex-col items-center gap-3 text-sm text-black/40">
-                  <div className="w-6 h-6 rounded-full border-2 border-black/20 border-t-black/60 animate-spin" />
-                  {doc.previewKind === "convert"
-                    ? "Preparing preview…"
-                    : "Loading preview…"}
-                </div>
-              )}
-
-              {previewState === "ready" &&
-                (currentPreview.isImage ? (
-                  <img
-                    src={currentPreview.url}
-                    alt={doc.name}
-                    className="max-w-full max-h-full object-contain"
-                  />
-                ) : (
-                  <iframe
-                    src={currentPreview.url}
-                    title={doc.name}
-                    className="w-full h-full border-0"
-                  />
-                ))}
-
-              {(previewState === "none" || previewState === "error") && (
-                <div className="flex flex-col items-center text-center px-6">
-                  <div className="w-10 h-12 border-2 border-black/20 rounded-sm mb-4" />
-                  <p className="text-sm text-black/40">
-                    {previewState === "error"
-                      ? "Couldn't load the preview. Open the file in Google Drive instead."
-                      : "No preview for this file type. Open the file in Google Drive to view it."}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {doc.previewKind === "convert" && previewState === "ready" && (
-              <p className="text-xs text-black/40 px-4 py-2 border-t border-black/10">
-                This preview is converted to PDF, so the layout may differ
-                slightly from the original file.
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Right: decision + comments */}
-        <div className="flex flex-col gap-6 lg:sticky lg:top-0">
-          <div className="bg-white border border-black/10 rounded-xl p-5">
-            <p className="font-medium text-black mb-3">Review</p>
-
-            {doc.canReview ? (
-              <>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => updateStatus("Approved")}
-                    disabled={isSaving || doc.status === "Approved"}
-                    className="flex-1 flex items-center justify-center gap-1.5 border border-green-200 text-green-700 text-sm font-medium px-3 py-1.5 rounded-lg hover:bg-green-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <Check className="w-4 h-4" strokeWidth={2} />
-                    Approve
-                  </button>
-                  <button
-                    onClick={() => updateStatus("Rejected")}
-                    disabled={isSaving || doc.status === "Rejected"}
-                    className="flex-1 flex items-center justify-center gap-1.5 border border-red-200 text-red-700 text-sm font-medium px-3 py-1.5 rounded-lg hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <X className="w-4 h-4" strokeWidth={2} />
-                    Reject
-                  </button>
-                </div>
-                {doc.status !== "Pending" && (
-                  <button
-                    onClick={() => updateStatus("Pending")}
-                    disabled={isSaving}
-                    className="mt-2 text-xs text-black/50 hover:text-black underline disabled:opacity-50"
-                  >
-                    Move back to pending
-                  </button>
-                )}
-              </>
-            ) : (
-              <p className="text-sm text-black/50">
-                Only admins can approve or reject documents.
-              </p>
-            )}
-
-            {doc.reviewedBy && doc.status !== "Pending" && (
-              <p className="text-xs text-black/50 mt-3">
-                {doc.status} by {doc.reviewedBy}
-                {doc.reviewedAt ? ` · ${fmtTime(doc.reviewedAt)}` : ""}
-              </p>
-            )}
-          </div>
-
-          <div className="bg-white border border-black/10 rounded-xl p-5">
-            <p className="font-medium text-black mb-4">
-              Comments <span className="text-black/40">{comments.length}</span>
-            </p>
-
-            <div className="flex flex-col gap-4 mb-4 max-h-[40vh] overflow-y-auto">
-              {comments.length === 0 && (
-                <p className="text-sm text-black/40">No comments yet.</p>
-              )}
-              {comments.map((c) => (
-                <div key={c.id} className="flex items-start gap-3">
-                  <div className="mt-2">
-                    <Avatar name={c.name} src={pictures[c.authorId]} />
-                  </div>
-                  <div className="flex-1 min-w-0 bg-black/2 rounded-lg pr-3 py-2">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
-                      <span className="text-sm font-medium text-black">
-                        {c.name}
-                      </span>
-                      {c.office && (
-                        <span className="text-xs bg-black/5 text-black/50 px-1.5 py-0.5 rounded">
-                          {c.office}
-                        </span>
-                      )}
-                      <span className="text-xs text-black/40">
-                        {fmtTime(c.time)}
-                      </span>
-                      {c.canDelete && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteComment(c)}
-                          disabled={deletingId === c.id}
-                          className="ml-auto text-black/40 hover:text-red-600 disabled:opacity-50"
-                          aria-label="Delete comment"
-                          title="Delete comment"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                        </button>
-                      )}
-                    </div>
-                    <p className="text-sm text-black/70 whitespace-pre-wrap wrap-break-word">
-                      {c.text}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {doc.canComment ? (
-              <div className="flex items-center gap-2">
-                <Avatar name={me.name || me.email} src={me.picture} />
-                <input
-                  type="text"
-                  value={newComment}
-                  onChange={(e) => setNewComment(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handlePostComment()}
-                  placeholder="Write a comment..."
-                  maxLength={2000}
-                  className="flex-1 min-w-0 border border-black/10 rounded-lg px-3 h-10 text-sm outline-none"
-                />
-                <button
-                  onClick={handlePostComment}
-                  disabled={isPosting || !newComment.trim()}
-                  className="bg-blue-600 text-white text-sm font-medium px-4 h-10 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Post
-                </button>
-              </div>
-            ) : (
-              <p className="text-xs text-black/40">
-                Only admins and the uploader can comment.
-              </p>
-            )}
-          </div>
-        </div>
-      </div></FadeIn>
-    </div>
-    </MotionConfig>
-  );
+  return <Detail key={id} id={id} />;
 }

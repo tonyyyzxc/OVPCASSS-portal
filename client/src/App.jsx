@@ -1,32 +1,41 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { lazy } from "react";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
+import { MotionConfig } from "motion/react";
 import Login from "./pages/login";
 import Layout from "./components/layout";
-import Dashboard from "./pages/dashboard";
-import Documents from "./pages/documents";
-import Schedule from "./pages/schedule";
-import Announcements from "./pages/announcements";
-import Settings from "./pages/settings";
-import DocumentDetail from "./pages/documentDetail";
-import AnnouncementDetail from "./pages/announcementDetail";
 import { AuthProvider } from "./lib/auth";
+import { FeedbackProvider } from "./components/feedback";
+
+const Dashboard = lazy(() => import("./pages/dashboard"));
+const Documents = lazy(() => import("./pages/documents"));
+const DocumentDetail = lazy(() => import("./pages/documentDetail"));
+const Schedule = lazy(() => import("./pages/schedule"));
+const Announcements = lazy(() => import("./pages/announcements"));
+const AnnouncementDetail = lazy(() => import("./pages/announcementDetail"));
+const Settings = lazy(() => import("./pages/settings"));
 
 function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <Routes>
-          <Route path="/" element={<Login />} />
-          <Route element={<Layout />}>
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/documents" element={<Documents />} />
-            <Route path="/schedule" element={<Schedule />} />
-            <Route path="/announcements" element={<Announcements />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/documents/:id" element={<DocumentDetail />} />
-            <Route path="/announcements/:id" element={<AnnouncementDetail />} />
-          </Route>
-        </Routes>
-      </AuthProvider>
+      <MotionConfig reducedMotion="user">
+        <AuthProvider>
+          <FeedbackProvider>
+            <Routes>
+              <Route path="/" element={<Login />} />
+              <Route element={<Layout />}>
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/documents" element={<Documents />} />
+                <Route path="/documents/:id" element={<DocumentDetail />} />
+                <Route path="/schedule" element={<Schedule />} />
+                <Route path="/announcements" element={<Announcements />} />
+                <Route path="/announcements/:id" element={<AnnouncementDetail />} />
+                <Route path="/settings" element={<Settings />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
+          </FeedbackProvider>
+        </AuthProvider>
+      </MotionConfig>
     </BrowserRouter>
   );
 }

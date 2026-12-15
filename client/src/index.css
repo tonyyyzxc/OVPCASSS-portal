@@ -2,111 +2,190 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+  Palette and weave come from the OVPCASSS logo: its navy, marigold-to-rust
+  gradient, maroon, and the stepped Bukidnon weave beside the lettering.
+*/
 @theme {
-  --color-background: #ffffff;
-  --color-foreground: #000000;
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Gabarito Variable", "Public Sans Variable", sans-serif;
+
+  --color-background: #f3f5fa;
+  --color-foreground: #121a33;
   --color-card: #ffffff;
-  --color-card-foreground: #000000;
+  --color-card-foreground: #121a33;
   --color-popover: #ffffff;
-  --color-popover-foreground: #000000;
-  --color-primary: #000000;
+  --color-popover-foreground: #121a33;
+  --color-primary: #17245f;
   --color-primary-foreground: #ffffff;
-  --color-secondary: #f5f5f5;
-  --color-secondary-foreground: #000000;
-  --color-muted: #f5f5f5;
-  --color-muted-foreground: #737373;
-  --color-accent: #fef3c7;
-  --color-accent-foreground: #000000;
-  --color-destructive: #ef4444;
+  --color-secondary: #e8ecf5;
+  --color-secondary-foreground: #121a33;
+  --color-muted: #e8ecf5;
+  --color-muted-foreground: #566079;
+  --color-accent: #fff1cc;
+  --color-accent-foreground: #121a33;
+  --color-destructive: #a3142a;
   --color-destructive-foreground: #ffffff;
-  --color-border: #e5e5e5;
-  --color-input: #e5e5e5;
-  --color-ring: #facc15;
+  --color-border: #d9dfeb;
+  --color-input: #c3cbdc;
+  --color-ring: #d98900;
+
+  --color-marigold: #f5a60a;
+  --color-rust: #c4501b;
+  --color-navy: #101a47;
+  --color-navy-deep: #0a1133;
+
+  --color-pending: #8a5300;
+  --color-approved: #1c6b40;
+  --color-rejected: #a3142a;
+  --color-info: #2447a8;
 }
 
 .dark {
   color-scheme: dark;
+  --color-background: #0b1024;
+  --color-foreground: #edf0fa;
+  --color-card: #141b36;
+  --color-card-foreground: #edf0fa;
+  --color-popover: #1a2243;
+  --color-popover-foreground: #edf0fa;
+  --color-primary: #f5a60a;
+  --color-primary-foreground: #101a47;
+  --color-secondary: #212a4d;
+  --color-secondary-foreground: #edf0fa;
+  --color-muted: #212a4d;
+  --color-muted-foreground: #a6b0cc;
+  --color-accent: #2c3560;
+  --color-accent-foreground: #edf0fa;
+  --color-destructive: #f58291;
+  --color-destructive-foreground: #2a0710;
+  --color-border: #2a3459;
+  --color-input: #3d4874;
+  --color-ring: #f5a60a;
+
+  --color-pending: #ffc650;
+  --color-approved: #74d19c;
+  --color-rejected: #f58291;
+  --color-info: #93aeff;
 }
 
-.dark .bg-white {
-  background-color: #171717;
-}
-.dark .text-black {
-  color: #f5f5f5;
-}
-.dark .text-black\/70 {
-  color: rgba(245, 245, 245, 0.7);
-}
-.dark .text-black\/60 {
-  color: rgba(245, 245, 245, 0.6);
-}
-.dark .text-black\/50 {
-  color: rgba(245, 245, 245, 0.5);
-}
-.dark .text-black\/40 {
-  color: rgba(245, 245, 245, 0.4);
-}
-.dark .border-black\/10 {
-  border-color: rgba(255, 255, 255, 0.1);
-}
-.dark .border-black\/5 {
-  border-color: rgba(255, 255, 255, 0.05);
-}
-.dark .divide-black\/5 > * + * {
-  border-color: rgba(255, 255, 255, 0.05);
-}
-.dark .bg-black\/5 {
-  background-color: rgba(255, 255, 255, 0.05);
-}
-.dark .bg-black\/\[0\.02\] {
-  background-color: rgba(255, 255, 255, 0.03);
-}
-.dark .hover\:bg-black\/5:hover {
-  background-color: rgba(255, 255, 255, 0.08);
-}
-.dark .bg-neutral-800 {
-  background-color: #262626;
-}
-.dark .hover\:bg-neutral-800:hover {
-  background-color: #333333;
-}
-.dark .bg-yellow-50 {
-  background-color: rgba(250, 204, 21, 0.12);
-}
-.dark .text-black\/60 {
-  color: rgba(245, 245, 245, 0.6);
-}
-.dark .hover\:bg-red-50:hover {
-  background-color: rgba(239, 68, 68, 0.12);
-}
-.dark .hover\:text-red-600:hover {
-  color: #f87171;
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  html {
+    background: var(--color-background);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button,
+  a,
+  label {
+    touch-action: manipulation;
+  }
+  button:not(:disabled),
+  [role="menuitem"],
+  [role="option"],
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
 }
 
-.dark {
-  --color-background: #000000;
-  --color-foreground: #f5f5f5;
-  --color-card: #0a0a0a;
-  --color-card-foreground: #f5f5f5;
-  --color-popover: #0a0a0a;
-  --color-popover-foreground: #f5f5f5;
-  --color-primary: #f5f5f5;
-  --color-primary-foreground: #000000;
-  --color-secondary: #1a1a1a;
-  --color-secondary-foreground: #f5f5f5;
-  --color-muted: #1a1a1a;
-  --color-muted-foreground: #a1a1aa;
-  --color-accent: #262626;
-  --color-accent-foreground: #f5f5f5;
-  --color-destructive: #ef4444;
-  --color-destructive-foreground: #ffffff;
-  --color-border: #2e2e2e;
-  --color-input: #2e2e2e;
-  --color-ring: #f5f5f5;
+/* The logo's weave, filled with its marigold-to-rust gradient. */
+@utility weave {
+  background: linear-gradient(
+    180deg,
+    var(--color-rust),
+    var(--color-marigold) 55%,
+    var(--color-rust)
+  );
+  mask-image: url("/weave.svg");
+  mask-size: var(--weave-size, 48px);
+}
+
+/* The row of square stitches that closes the weave in the logo. */
+@utility selvage {
+  height: 5px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-marigold) 0 10px,
+    transparent 10px 18px
+  );
+}
+
+@keyframes weave-in {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@utility weave-in {
+  animation: weave-in 1.4s steps(28) both;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@utility pop-in {
+  animation: pop-in 0.16s ease-out;
+}
+@utility fade-in {
+  animation: fade 0.16s ease-out;
+}
+
+/* Announcement messages: the small set of formatting the editor allows. */
+@utility prose-note {
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  & p + p,
+  & p + ul,
+  & ul + p {
+    margin-top: 0.75rem;
+  }
+  & ul {
+    list-style: disc;
+    padding-left: 1.4rem;
+  }
+  & strong {
+    font-weight: 650;
+  }
 }
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -42,16 +42,23 @@ export function userDrive(refreshToken) {
 export async function listFolder(drive, folderIds) {
   const ids = Array.isArray(folderIds) ? folderIds : [folderIds];
   const inFolders = ids.map((id) => `'${id}' in parents`).join(" or ");
-  const res = await drive.files.list({
+  const files = [];
+  let pageToken;
+  do {
+    const res = await drive.files.list({
     q: `(${inFolders}) and trashed = false and mimeType != 'application/vnd.google-apps.folder'`,
     fields:
-      "files(id, name, mimeType, modifiedTime, webViewLink, owners(displayName))",
+      "nextPageToken, files(id, name, mimeType, modifiedTime, webViewLink, owners(displayName))",
     orderBy: "modifiedTime desc",
     pageSize: 100,
+    pageToken,
     supportsAllDrives: true,
     includeItemsFromAllDrives: true,
   });
-  return res.data.files || [];
+    files.push(...(res.data.files || []));
+    pageToken = res.data.nextPageToken;
+  } while (pageToken);
+  return files;
 }
 
 // Find or create a folder in the user's own Drive (optionally inside parentId).

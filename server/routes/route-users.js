@@ -92,6 +92,38 @@ router.post("/", requireAuth, requireAdmin, async (req, res) => {
   }
 });
 
+// PATCH /api/users/:id  (change a user's name, office or role)
+router.patch("/:id", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id))
+      return res.status(404).json({ error: "User not found" });
+
+    const name = String(req.body.name ?? "").trim();
+    const office = String(req.body.office ?? "").trim();
+    const { role } = req.body;
+    if (!office) return res.status(400).json({ error: "Office is required" });
+    if (!["admin", "staff"].includes(role))
+      return res.status(400).json({ error: "Role must be admin or staff" });
+    // Stops the last admin from locking everyone out of user management.
+    if (id === String(req.user.id) && role !== "admin")
+      return res
+        .status(400)
+        .json({ error: "You can't remove your own admin role" });
+
+    const user = await User.findByIdAndUpdate(
+      id,
+      { name, office, role },
+      { returnDocument: "after" },
+    );
+    if (!user) return res.status(404).json({ error: "User not found" });
+    res.json(toRow(user));
+  } catch (err) {
+    console.error("Update user error:", err);
+    res.status(500).json({ error: "Could not save user" });
+  }
+});
+
 // DELETE /api/users/:id  (remove a user)
 router.delete("/:id", requireAuth, requireAdmin, async (req, res) => {
   try {

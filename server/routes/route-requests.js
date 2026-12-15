@@ -57,6 +57,8 @@ const toRow = (r, latest, people) => {
     requestedByEmail: creator?.email ?? "",
     requestedByPicture: pictureOf(creator),
     date: fmtDate(r.createdAt),
+    createdAt: r.createdAt,
+    dueDate: r.dueDate ?? "",
     state: stateOf(latest), // Waiting | Submitted | Approved | Rejected
     documentId: latest?.driveFileId ?? "",
   };
@@ -125,6 +127,10 @@ router.post("/", requireAuth, async (req, res) => {
       return res.status(400).json({ error: "Title must be 1–200 characters" });
     if (note.length > 1000)
       return res.status(400).json({ error: "Note is too long" });
+    const dueDate =
+      typeof req.body.dueDate === "string" ? req.body.dueDate : "";
+    if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate))
+      return res.status(400).json({ error: "Enter a valid due date" });
     if (offices.length === 0)
       return res.status(400).json({ error: "Choose at least one office" });
 
@@ -132,6 +138,7 @@ router.post("/", requireAuth, async (req, res) => {
       offices.map((office) => ({
         title,
         note,
+        dueDate,
         office,
         createdBy: me._id,
         createdByName: me.name || me.email,

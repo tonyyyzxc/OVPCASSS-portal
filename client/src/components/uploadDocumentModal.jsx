@@ -1,124 +1,150 @@
 import { useState } from "react";
-import { X, UploadCloud } from "lucide-react";
-import { useAuth } from "../lib/authContext";
+import { UploadCloud } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { ErrorNote, Field, FileIcon } from "@/components/common";
+import { uploadForm } from "@/lib/api";
+import { useAuth } from "@/lib/authContext";
+import { fileSize } from "@/lib/format";
+import { officeShort } from "@/lib/offices";
+import { cn } from "@/lib/utils";
 
-export default function UploadDocumentModal({
-  isOpen,
-  onClose,
-  onUpload,
-  requestTitle,
-  requestNote,
-}) {
+const MAX_SIZE = 25 * 1024 * 1024;
+
+function UploadForm({ request, onClose, onUploaded }) {
   const { user } = useAuth();
   const [file, setFile] = useState(null);
-  const office = user?.office?.trim() || "Unassigned";
   const [notes, setNotes] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [progress, setProgress] = useState(null);
+  const [error, setError] = useState("");
+  const busy = progress !== null;
 
-  if (!isOpen) return null;
+  const choose = (picked) => {
+    if (!picked) return;
+    if (picked.size > MAX_SIZE) {
+      setError(`${picked.name} is ${fileSize(picked.size)}. Files can be up to 25 MB.`);
+      return;
+    }
+    setError("");
+    setFile(picked);
+  };
 
-  const handleSubmit = () => {
-    if (!file) return;
-    onUpload({
-      file,
-      name: file.name,
-      office,
-      notes,
-      status: "Pending",
-      date: new Date().toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      }),
-    });
-    setFile(null);
-    setNotes("");
-    onClose();
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!file) return setError("Choose a file to upload.");
+    const form = new FormData();
+    form.append("file", file);
+    if (request) form.append("requestId", request.id);
+    if (notes.trim()) form.append("notes", notes.trim());
+    setError("");
+    setProgress(0);
+    try {
+      onUploaded(await uploadForm("/api/drive/upload", form, setProgress));
+      onClose();
+    } catch (err) {
+      setError(err.message);
+      setProgress(null);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-9998 flex items-center justify-center bg-black/40">
-      <div className="bg-white dark:bg-neutral-900 rounded-xl w-full max-w-md p-6 border border-black/10 dark:border-white/10">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-semibold text-black dark:text-white">
-            Upload document
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-black/40 dark:text-white/40 hover:text-black dark:hover:text-white"
-          >
-            <X className="w-5 h-5" strokeWidth={1.75} />
-          </button>
-        </div>
+    <form onSubmit={submit} className="grid gap-5">
+      <DialogHeader>
+        <DialogTitle>{request ? `Upload “${request.title}”` : "Upload document"}</DialogTitle>
+        <DialogDescription>
+          {request?.note || `It will be filed under ${officeShort(user.office) || "your office"} and sent for review.`}
+        </DialogDescription>
+      </DialogHeader>
 
-        {requestTitle && (
-          <div className="mb-4">
-            <p className="text-sm text-black/60 dark:text-white/60">
-              Requested:{" "}
-              <span className="font-medium text-black dark:text-white">
-                {requestTitle}
-              </span>
-            </p>
-            {requestNote && (
-              <p className="text-sm text-black/60 dark:text-white/60 mt-1 whitespace-pre-wrap wrap-break-word">
-                {requestNote}
-              </p>
-            )}
-          </div>
+      <ErrorNote error={error} />
+
+      <label
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          choose(e.dataTransfer.files[0]);
+        }}
+        className={cn(
+          "flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-input px-4 py-6 text-center transition-colors hover:border-ring has-focus-visible:border-ring",
+          dragging && "border-ring bg-accent",
         )}
+      >
+        {file ? (
+          <>
+            <FileIcon name={file.name} className="size-7" />
+            <span className="max-w-full font-medium wrap-break-word">{file.name}</span>
+            <span className="text-sm text-muted-foreground">{fileSize(file.size)}. Click to choose another.</span>
+          </>
+        ) : (
+          <>
+            <UploadCloud aria-hidden="true" strokeWidth={1.5} className="size-7 text-muted-foreground" />
+            <span className="font-medium">Drop a file here, or click to choose</span>
+            <span className="text-sm text-muted-foreground">Up to 25 MB</span>
+          </>
+        )}
+        <input
+          type="file"
+          className="sr-only"
+          disabled={busy}
+          onChange={(e) => {
+            choose(e.target.files[0]);
+            e.target.value = "";
+          }}
+        />
+      </label>
 
-        <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-black/15 dark:border-white/15 rounded-lg py-8 mb-4 cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
-          <UploadCloud
-            className="w-6 h-6 text-black/40 dark:text-white/40"
-            strokeWidth={1.5}
-          />
-          <span className="text-sm text-black/60 dark:text-white/60">
-            {file ? file.name : "Click to choose a file"}
-          </span>
-          <input
-            type="file"
-            className="hidden"
-            onChange={(e) => setFile(e.target.files[0] || null)}
-          />
-        </label>
-
-        <label className="block text-sm font-medium text-black dark:text-white mb-1">
-          Office
-        </label>
-        <div className="w-full border border-black/10 dark:border-white/10 rounded-lg px-3 h-10 text-sm flex items-center bg-black/5 dark:bg-white/5 text-black dark:text-white">
-          {office}
-        </div>
-        <p className="text-xs text-black/50 dark:text-white/50 mt-1 mb-4">
-          Documents are filed under your own office.
-        </p>
-
-        <label className="block text-sm font-medium text-black dark:text-white mb-1">
-          Notes (optional)
-        </label>
-        <textarea
+      <Field label="Note for the reviewer (optional)" htmlFor="upload-notes">
+        <Textarea
+          id="upload-notes"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           maxLength={1000}
           rows={2}
-          className="w-full border border-black/10 dark:border-white/10 rounded-lg px-3 py-2 text-sm mb-6 bg-white dark:bg-neutral-900 text-black dark:text-white outline-none resize-none"
-          placeholder="Anything reviewers should know"
+          disabled={busy}
         />
+      </Field>
 
-        <div className="flex gap-2">
-          <button
-            onClick={onClose}
-            className="flex-1 border border-black/10 dark:border-white/10 text-black dark:text-white text-sm font-medium h-10 rounded-lg hover:bg-black/5 dark:hover:bg-white/5"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={!file}
-            className="flex-1 bg-black text-white text-sm font-medium h-10 rounded-lg hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            Upload
-          </button>
+      {busy ? (
+        <div role="status" className="space-y-1.5 text-sm text-muted-foreground">
+          <div className="h-2 overflow-hidden rounded-sm bg-muted">
+            <div className="h-full origin-left bg-marigold transition-transform" style={{ transform: `scaleX(${progress / 100})` }} />
+          </div>
+          {progress < 100 ? `Uploading, ${progress}%` : "Saving to the shared drive…"}
         </div>
-      </div>
-    </div>
+      ) : null}
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={busy}>
+          {busy ? "Uploading…" : "Upload document"}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+export default function UploadDocumentModal({ open, request, onClose, onUploaded }) {
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent>
+        <UploadForm request={request} onClose={onClose} onUploaded={onUploaded} />
+      </DialogContent>
+    </Dialog>
   );
 }

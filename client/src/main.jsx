@@ -1,6 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { GoogleOAuthProvider } from "@react-oauth/google";
+import "@fontsource-variable/public-sans";
+import "@fontsource-variable/gabarito";
 import "./index.css";
 import App from "./App.jsx";
 

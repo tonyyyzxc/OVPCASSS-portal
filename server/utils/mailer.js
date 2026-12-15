@@ -15,7 +15,7 @@ export async function sendInviteEmail(user) {
     subject: "You've been invited to the OVPCASSS Portal",
     text:
       `You've been added to the OVPCASSS Portal as ${user.role}.\n\n` +
-      `Open (wa pa na deploy dawgs) and sign in with the Google button ` +
+      `Open ${process.env.CLIENT_URL} and sign in with the Google button ` +
       `using this email address (${user.email}).`,
   });
 

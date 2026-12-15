@@ -14,6 +14,7 @@ const announcementSchema = new mongoose.Schema(
       required: true,
     },
     createdByName: { type: String, default: "" },
+    edited: { type: Boolean, default: false },
     pinned: { type: Boolean, default: false },
     pinnedBy: { type: String, default: "" }, // name of the admin who pinned it
     files: [

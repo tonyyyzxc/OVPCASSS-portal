@@ -1,54 +1,32 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "./authContext";
-
-const API_URL = import.meta.env.VITE_API_URL;
+import { api } from "./api";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
-    let cancelled = false;
-
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-
-    (async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/auth/me`, {
-          credentials: "include",
-        });
-
-        if (res.status === 401) {
-          if (!cancelled) {
-            setUser(null);
-            if (window.location.pathname !== "/") {
-              navigate("/", { replace: true });
-            }
-          }
-          return;
-        }
-
-        if (!res.ok) throw new Error("Could not restore the session");
-
-        const data = await res.json();
-        if (!cancelled) setUser(data.user);
-      } catch (err) {
-        console.error("Session restore failed:", err);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
+    const controller = new AbortController();
+    api("/api/auth/me", { signal: controller.signal })
+      .then((data) => {
+        setUser(data.user);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (err.name === "AbortError") return;
+        if (err.status !== 401) setError(err);
+        else if (window.location.pathname !== "/") navigate("/", { replace: true });
+        setLoading(false);
+      });
+    return () => controller.abort();
   }, [navigate]);
 
   return (
-    <AuthContext.Provider value={{ user, setUser, loading }}>
+    <AuthContext.Provider value={{ user, setUser, loading, error }}>
       {children}
     </AuthContext.Provider>
   );

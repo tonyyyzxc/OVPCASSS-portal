@@ -1,14 +1,16 @@
-import { useState, useEffect } from "react";
-import { useNavigate, useLocation, Outlet } from "react-router-dom";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import SidebarNav from "./sidebarNav";
 import TopBar from "./topBar";
-import { fadeTransition, StreakBar } from "./loading";
-import { useAuth } from "../lib/authContext";
+import GlobalSearch from "./globalSearch";
+import { Button } from "@/components/ui/button";
+import { EmptyState, Skeleton } from "@/components/common";
+import { api, clearCache } from "@/lib/api";
+import { useAuth } from "@/lib/authContext";
+import { cn } from "@/lib/utils";
 
-const API_URL = import.meta.env.VITE_API_URL;
-
-const titleMap = {
+const titles = {
   dashboard: "Dashboard",
   documents: "Documents",
   schedule: "Schedule",
@@ -16,199 +18,118 @@ const titleMap = {
   settings: "Settings",
 };
 
-const DESKTOP_QUERY = "(min-width: 48rem)";
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
-const SIDEBAR_WIDTH = "16.25rem";
-const SIDEBAR_OFFSET = "-16.25rem";
-const SIDEBAR_TRANSITION = { duration: 0.22, ease: "easeOut" };
-const MOBILE_BACKDROP_TRANSITION = { duration: 0.2, ease: "easeOut" };
-const REDUCED_TRANSITION = { duration: 0 };
-
 export default function Layout() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const activeId = location.pathname.replace("/", "") || "dashboard";
-  const [isDesktop, setIsDesktop] = useState(
-    () => window.matchMedia(DESKTOP_QUERY).matches,
-  );
-  const [sidebarOpen, setSidebarOpen] = useState(
-    () => window.matchMedia(DESKTOP_QUERY).matches,
-  );
-  const [reduceMotion, setReduceMotion] = useState(
-    () => window.matchMedia(REDUCED_MOTION_QUERY).matches,
-  );
+  const { pathname } = useLocation();
+  const mainRef = useRef(null);
+  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem("sidebar") !== "closed");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [darkMode, setDarkMode] = useState(
-    () => localStorage.getItem("theme") === "dark",
-  );
-  const { user, setUser, loading } = useAuth();
-  const sidebarTransition = reduceMotion
-    ? REDUCED_TRANSITION
-    : SIDEBAR_TRANSITION;
-  const backdropTransition = reduceMotion
-    ? REDUCED_TRANSITION
-    : MOBILE_BACKDROP_TRANSITION;
+  const [theme, setTheme] = useState(() => (localStorage.getItem("theme") === "dark" ? "dark" : "light"));
+  const { user, setUser, loading, error } = useAuth();
+  const section = titles[pathname.split("/")[1]];
 
   useEffect(() => {
-    document.title = `${titleMap[activeId] || "Dashboard"} | OVPCASSS`;
-  }, [activeId]);
+    document.title = `${section ?? "Portal"} | OVPCASSS`;
+    mainRef.current?.scrollTo(0, 0);
+  }, [section, pathname]);
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", darkMode);
-    localStorage.setItem("theme", darkMode ? "dark" : "light");
-  }, [darkMode]);
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    localStorage.setItem("theme", theme);
+  }, [theme]);
 
   useEffect(() => {
-    const media = window.matchMedia(DESKTOP_QUERY);
-    const handleMediaChange = (event) => {
-      setIsDesktop(event.matches);
-      setSidebarOpen(event.matches);
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((open) => !open);
+      }
     };
-
-    media.addEventListener("change", handleMediaChange);
-    return () => media.removeEventListener("change", handleMediaChange);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  useEffect(() => {
-    const media = window.matchMedia(REDUCED_MOTION_QUERY);
-    const handleMediaChange = (event) => setReduceMotion(event.matches);
-
-    media.addEventListener("change", handleMediaChange);
-    return () => media.removeEventListener("change", handleMediaChange);
-  }, []);
-
-  useEffect(() => {
-    if (isDesktop || !sidebarOpen) return;
-
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") setSidebarOpen(false);
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isDesktop, sidebarOpen]);
-
-  const handleSelect = (id) => {
-    if (!isDesktop) setSidebarOpen(false);
-    navigate(`/${id}`);
+  const toggleSidebar = () => {
+    localStorage.setItem("sidebar", sidebarOpen ? "closed" : "open");
+    setSidebarOpen(!sidebarOpen);
   };
 
-  const handleLogout = async () => {
-    if (loggingOut) return;
+  const logout = async () => {
     setLoggingOut(true);
-
-    try {
-      await fetch(`${API_URL}/api/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      });
-    } catch (err) {
-      console.error("Logout failed:", err);
-    }
-
-    window.setTimeout(() => {
-      setUser(null);
-      navigate("/");
-    }, 1500);
+    await api("/api/auth/logout", { method: "POST" }).catch((err) => console.error("Logout failed:", err));
+    clearCache();
+    setUser(null);
+    navigate("/");
   };
 
-  if (loading) {
+  if (loading)
     return (
-      <div className="flex h-screen items-center justify-center">
-        <p role="status" className="text-sm text-black/50">
-          Loading...
-        </p>
+      <div role="status" className="flex h-dvh flex-col items-center justify-center gap-4">
+        <div aria-hidden="true" className="weave weave-in h-12 w-36 [--weave-size:24px]" />
+        <span className="text-sm text-muted-foreground">Opening the portal…</span>
       </div>
     );
-  }
+  if (error)
+    return (
+      <div className="flex h-dvh items-center justify-center">
+        <EmptyState
+          title="The portal isn’t responding"
+          action={<Button onClick={() => window.location.reload()}>Try again</Button>}
+        >
+          {error.message}
+        </EmptyState>
+      </div>
+    );
+  if (!user) return <Navigate to="/" replace />;
 
   return (
-    <MotionConfig reducedMotion="user">
-      <motion.div
-        className="flex h-screen"
-        animate={{ opacity: loggingOut ? 0 : 1 }}
-        transition={fadeTransition}
+    <div className="flex h-dvh overflow-hidden">
+      <a
+        href="#main"
+        className="absolute top-2 left-2 z-50 -translate-y-16 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:translate-y-0"
       >
-        <motion.aside
-          className="fixed inset-y-0 left-0 z-40 hidden w-65 md:block"
-          initial={false}
-          animate={{ x: sidebarOpen ? 0 : SIDEBAR_OFFSET }}
-          transition={sidebarTransition}
-          inert={!sidebarOpen}
-          aria-hidden={!sidebarOpen}
-        >
-          <SidebarNav
-            activeId={activeId}
-            onSelect={handleSelect}
-            onLogout={handleLogout}
-          />
-        </motion.aside>
+        Skip to content
+      </a>
 
-        <motion.div
-          className="flex flex-1 flex-col"
-          initial={false}
-          animate={{
-            marginLeft: isDesktop && sidebarOpen ? SIDEBAR_WIDTH : 0,
-          }}
-          transition={sidebarTransition}
-        >
-          <TopBar
-            pageTitle={titleMap[activeId] || "Dashboard"}
-            userName={user?.name || user?.email || ""}
-            userEmail={user?.email || ""}
-            userRole={[user?.role, user?.office].filter(Boolean).join(" · ")}
-            userRoleOnly={user?.role || ""}
-            userPicture={user?.picture}
-            onViewProfile={() => navigate("/settings")}
-            sidebarOpen={sidebarOpen}
-            onToggleSidebar={() => setSidebarOpen((v) => !v)}
-            theme={darkMode ? "dark" : "light"}
-            onThemeChange={(theme) => setDarkMode(theme === "dark")}
-          />
-          <div className="flex-1 overflow-y-auto bg-black/2 dark:bg-black p-6">
-            <Outlet />
+      <aside className={cn("hidden shrink-0", sidebarOpen && "md:block")}>
+        <SidebarNav onLogout={logout} loggingOut={loggingOut} />
+      </aside>
+      <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-navy-deep/60 fade-in md:hidden" />
+          <DialogPrimitive.Content
+            aria-describedby={undefined}
+            className="fixed inset-y-0 left-0 z-50 overscroll-contain md:hidden"
+          >
+            <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
+            <SidebarNav onNavigate={() => setDrawerOpen(false)} onLogout={logout} loggingOut={loggingOut} />
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar
+          user={user}
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={toggleSidebar}
+          onOpenDrawer={() => setDrawerOpen(true)}
+          onSearch={() => setSearchOpen(true)}
+          theme={theme}
+          onThemeChange={setTheme}
+          onLogout={logout}
+        />
+        <main ref={mainRef} id="main" tabIndex={-1} className="flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
+          <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-8 sm:py-8">
+            <Suspense fallback={<Skeleton className="h-10 w-64" />}>
+              <Outlet />
+            </Suspense>
           </div>
-        </motion.div>
+        </main>
+      </div>
 
-        <AnimatePresence>
-          {!isDesktop && sidebarOpen && (
-            <motion.div
-              key="mobile-sidebar"
-              className="fixed inset-0 z-50 md:hidden"
-            >
-              <motion.div
-                className="absolute inset-0 bg-black/40"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={backdropTransition}
-                onClick={() => setSidebarOpen(false)}
-                aria-hidden="true"
-              />
-              <motion.div
-                role="dialog"
-                aria-modal="true"
-                aria-label="Navigation"
-                className="relative h-full w-65"
-                initial={{ x: reduceMotion ? 0 : "-100%" }}
-                animate={{ x: 0 }}
-                exit={{ x: reduceMotion ? 0 : "-100%" }}
-                transition={sidebarTransition}
-                inert={!sidebarOpen}
-                aria-hidden={!sidebarOpen}
-              >
-                <SidebarNav
-                  activeId={activeId}
-                  onSelect={handleSelect}
-                  onLogout={handleLogout}
-                />
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>{loggingOut && <StreakBar />}</AnimatePresence>
-      </motion.div>
-    </MotionConfig>
+      <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
+    </div>
   );
 }

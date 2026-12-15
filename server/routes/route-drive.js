@@ -102,8 +102,12 @@ export async function sharedDrive() {
   return { d, folders };
 }
 
+// The uploader can delete their own document; admins can delete any.
+const canDeleteDoc = (meta, user) =>
+  isAdmin(user) || String(meta.ownerUserId) === String(user?._id);
+
 // Merge Drive files with our metadata -> same shape the React table uses.
-async function toRows(files, scope) {
+async function toRows(files, scope, viewer) {
   const metas = await DocumentMeta.find({
     driveFileId: { $in: files.map((f) => f.id) },
     scope,
@@ -115,9 +119,10 @@ async function toRows(files, scope) {
     ...new Set(metas.map((m) => m.uploaderEmail).filter(Boolean)),
   ];
   const uploaders = await User.find({ email: { $in: emails } }).select(
-    "email picture googlePicture",
+    "email name picture googlePicture",
   );
   const pictureByEmail = new Map(uploaders.map((u) => [u.email, pictureOf(u)]));
+  const nameByEmail = new Map(uploaders.map((u) => [u.email, u.name]));
 
   return files.map((f) => {
     const m = byId.get(f.id);
@@ -125,9 +130,16 @@ async function toRows(files, scope) {
       id: f.id,
       name: f.name,
       office: m?.office ?? "Unassigned",
-      uploader: m?.uploaderEmail || f.owners?.[0]?.displayName || "Unknown",
+      uploader:
+        nameByEmail.get(m?.uploaderEmail) ||
+        m?.uploaderEmail ||
+        f.owners?.[0]?.displayName ||
+        "Unknown",
       uploaderPicture: pictureByEmail.get(m?.uploaderEmail) ?? "",
       date: fmtDate(f.modifiedTime),
+      modifiedAt: f.modifiedTime,
+      mimeType: f.mimeType,
+      canDelete: !!m && canDeleteDoc(m, viewer),
       status: m?.status ?? "Pending",
       link: f.webViewLink,
       scope,
@@ -190,7 +202,7 @@ router.get("/shared", requireAuth, async (req, res) => {
     const { d, folders } = await sharedDrive();
     // Older uploads may still sit in the root folder, so list that too.
     const files = await drive.listFolder(d, Object.values(folders));
-    res.json(await toRows(files, "shared"));
+    res.json(await toRows(files, "shared", req.user));
   } catch (err) {
     folderCache.clear(); // folders may have been removed in Drive; look them up again
     sendError(res, err, "Failed to load shared documents");
@@ -253,7 +265,7 @@ router.post("/upload", requireAuth, upload.single("file"), async (req, res) => {
       notes,
     });
 
-    const [row] = await toRows([file], scope);
+    const [row] = await toRows([file], scope, user);
     res.status(201).json(row);
   } catch (err) {
     sendError(res, err, "Upload failed");
@@ -287,7 +299,7 @@ router.get("/:id", requireAuth, async (req, res) => {
 
     const me = await currentUser(req);
     const file = await drive.getFile(ctx.d, ctx.meta.driveFileId);
-    const [row] = await toRows([file], "shared");
+    const [row] = await toRows([file], "shared", me);
 
     // If this document answers an admin's request, send the request too.
     const request = ctx.meta.requestId
@@ -302,7 +314,6 @@ router.get("/:id", requireAuth, async (req, res) => {
       reviewedAt: ctx.meta.reviewedAt,
       notes: ctx.meta.notes ?? "",
       request: request ? { title: request.title, note: request.note } : null,
-      canDelete: ctx.isOwner,
       canReview: isAdmin(me),
       canComment: isAdmin(me) || ctx.isOwner,
     });
@@ -502,11 +513,10 @@ router.delete("/:id", requireAuth, async (req, res) => {
     const ctx = await loadDoc(req, res);
     if (!ctx) return;
 
-    // Only the uploader can delete. TODO: allow admins too.
-    if (!ctx.isOwner)
+    if (!canDeleteDoc(ctx.meta, req.user))
       return res
         .status(403)
-        .json({ error: "Only the uploader can delete this" });
+        .json({ error: "Only the uploader or an admin can delete this" });
 
     try {
       await drive.deleteFile(ctx.d, ctx.meta.driveFileId);

@@ -1,10 +1,13 @@
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GoogleLogin } from "@react-oauth/google";
-// import WovenBorder from "../components/wovenBorder";
-// import ovpcassLogo from "../assets/825261166_1451869826809889_2710670012101396322_n-removebg-preview.png";
-import { Mail, Lock, Eye, EyeOff } from "lucide-react";
-import { MotionConfig, motion } from "motion/react";
-import { fadeTransition } from "../components/loading";
+import { Navigate } from "react-router-dom";
+import { Eye, EyeOff } from "lucide-react";
+import logo from "../assets/ovpcasss-logo.png";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ErrorNote, Field } from "@/components/common";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/authContext";
 
 const RECAPTCHA_SITE_KEY = import.meta.env.RECAPTCHA_SITE_KEY?.trim();
 let recaptchaScriptPromise;
@@ -39,15 +42,17 @@ function RecaptchaV2({ onChange, onLoadError, resetVersion }) {
   const [scale, setScale] = useState(1);
   const onChangeRef = useRef(onChange);
   const onLoadErrorRef = useRef(onLoadError);
-  onChangeRef.current = onChange;
-  onLoadErrorRef.current = onLoadError;
+  useEffect(() => {
+    onChangeRef.current = onChange;
+    onLoadErrorRef.current = onLoadError;
+  });
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
 
     const resizeObserver = new ResizeObserver(([entry]) => {
-      setScale(Math.min(1.26, entry.contentRect.width / 304));
+      setScale(Math.min(1, entry.contentRect.width / 304));
     });
     resizeObserver.observe(wrapper);
     return () => resizeObserver.disconnect();
@@ -99,247 +104,146 @@ function RecaptchaV2({ onChange, onLoadError, resetVersion }) {
   );
 }
 
-function App() {
+export default function Login() {
+  const { user } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [captchaToken, setCaptchaToken] = useState(null);
   const [captchaResetVersion, setCaptchaResetVersion] = useState(0);
-  const hiddenGoogleBtn = useRef(null);
-
-  const API_URL = import.meta.env.VITE_API_URL;
+  const googleRef = useRef(null);
 
   useEffect(() => {
     document.documentElement.classList.remove("dark");
+    document.title = "Sign in | OVPCASSS";
   }, []);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const signIn = async (path, body) => {
     setError("");
-    if (!captchaToken) {
-      setError("Please complete the reCAPTCHA check.");
-      return;
+    setBusy(true);
+    try {
+      await api(path, { method: "POST", body });
+      window.location.href = "/dashboard";
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
     }
-    const submittedCaptchaToken = captchaToken;
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!captchaToken) return setError("Tick “I’m not a robot” before signing in.");
+    const token = captchaToken;
     setCaptchaToken(null);
     setCaptchaResetVersion((version) => version + 1);
-    try {
-      const res = await fetch(`${API_URL}/api/auth/login`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, captchaToken: submittedCaptchaToken }),
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || "Login failed");
-        return;
-      }
-
-      window.location.href = "/dashboard";
-    } catch (err) {
-      console.error("Login error:", err);
-      setError("Something went wrong. Try again.");
-    }
+    signIn("/api/auth/login", { email, password, captchaToken: token });
   };
 
-  const handleGoogleSuccess = async (credentialResponse) => {
-    setError("");
-    try {
-      const res = await fetch(`${API_URL}/api/auth/google`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken: credentialResponse.credential }),
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || "Google sign-in failed");
-        return;
-      }
-
-      window.location.href = "/dashboard";
-    } catch (err) {
-      console.error("Google login error:", err);
-      setError("Something went wrong. Try again.");
-    }
+  // Google only allows its own button to start sign-in, so ours clicks it.
+  const openGoogle = () => {
+    const button = googleRef.current?.querySelector('div[role="button"]');
+    if (button) button.click();
+    else setError("Google sign-in isn’t ready. Check your connection, or use your password.");
   };
 
-  const triggerGoogleLogin = () => {
-    const realButton =
-      hiddenGoogleBtn.current?.querySelector('div[role="button"]');
-    realButton?.click();
-  };
+  if (user) return <Navigate to="/dashboard" replace />;
 
   return (
-    <MotionConfig reducedMotion="user">
-    <motion.div className="flex min-h-screen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={fadeTransition}>
-      {/* Left panel */}
-      <div className="relative hidden flex-1 flex-col justify-center overflow-hidden bg-[#050a1e] px-16 py-12 text-white md:flex">
-        {/* <WovenBorder className="absolute top-0 left-0 right-0" />
-
-        <WovenBorder className="absolute bottom-0 left-0 right-0" /> */}
-
-        <p className="mb-3 text-sm font-semibold tracking-widest text-yellow-400">
-          BukSU-OVPCASSS PORTAL
-        </p>
-        <h1 className="mb-4 max-w-md text-4xl font-semibold leading-tight">
-          Office of the Vice President for Culture, Arts, Sports and Student
-          Services
-        </h1>
-        <p className="max-w-sm text-lg font-mono leading-relaxed text-neutral-300">
-          We serve. We support. We care.
-        </p>
-
-        <p className="absolute bottom-8 left-16 text-xs text-neutral-500">
-          © 2026 Bukidnon State University — Office of the VP for Culture, Arts,
-          Sports and Student Services.
-        </p>
+    <div className="grid min-h-dvh bg-card lg:grid-cols-[1.15fr_1fr]">
+      <div className="flex flex-col bg-navy text-white">
+        <div aria-hidden="true" className="weave weave-in h-24 lg:h-[46vh] lg:[--weave-size:96px]" />
+        <div aria-hidden="true" className="selvage mx-6 my-3 lg:mx-12 lg:mt-5 lg:mb-0" />
+        <div className="hidden flex-1 flex-col justify-between gap-10 px-12 py-10 lg:flex">
+          <h1 className="max-w-[17ch] font-display text-5xl leading-[1.05] font-bold tracking-tight xl:text-6xl">
+            <span className="block">We serve.</span> <span className="block">We support.</span>{" "}
+            <span className="block">We care.</span>
+          </h1>
+          <p className="max-w-[52ch] text-white/75">
+            Bukidnon State University, Office of the Vice President for Culture, Arts, Sports and Student Services
+          </p>
+        </div>
       </div>
 
-      {/* Right panel */}
-      <div className="flex flex-1 items-center justify-center bg-stone-100 px-6 py-12">
+      <main className="flex items-center justify-center px-6 py-10">
         <div className="w-full max-w-sm">
-          <h1 className="mb-1 text-2xl font-semibold text-black">Welcome!</h1>
-          <p className="mb-7 text-sm text-black">
-            Please sign in to your account.
+          <img src={logo} width="478" height="120" alt="OVPCASSS" className="mb-8 h-auto w-64" />
+          <h2 className="font-display text-3xl font-semibold tracking-tight">Sign in</h2>
+          <p className="mt-1 mb-6 text-muted-foreground">
+            Documents, schedules and announcements for every office.
           </p>
 
-          {error && (
-            <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
-              {error}
-            </p>
-          )}
-          <form onSubmit={handleSubmit}>
-            <label
-              htmlFor="email"
-              className="mb-1.5 block text-sm font-medium text-black"
-            >
-              Email
-            </label>
-            <div className="relative mb-4">
-              <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-600" />
-              <input
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <ErrorNote error={error} />
+            <Field label="Email" htmlFor="email">
+              <Input
                 id="email"
+                name="email"
                 type="email"
-                placeholder="name@university.edu.ph"
+                autoComplete="username"
+                spellCheck={false}
+                required
+                placeholder="name@buksu.edu.ph"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                required
-                className="h-10.5 w-full rounded-lg border border-neutral-500 pl-10 pr-3.5 text-sm outline-none focus:border-yellow-400 focus:ring-1 focus:ring-yellow-400"
               />
-            </div>
-
-            <label
-              htmlFor="password"
-              className="mb-1.5 block text-sm font-medium text-black"
-            >
-              Password
-            </label>
-            <div className="relative mb-5">
-              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-600" />
-              <input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="h-10.5 w-full rounded-lg border border-neutral-500 pl-10 pr-14 text-sm outline-none focus:border-yellow-400 focus:ring-1 focus:ring-yellow-400"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-600"
-              >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-
-            <div className="mb-4">
-              {RECAPTCHA_SITE_KEY ? (
-                <RecaptchaV2
-                  onChange={setCaptchaToken}
-                  onLoadError={() => setError("Could not load reCAPTCHA. Check your connection and try again.")}
-                  resetVersion={captchaResetVersion}
+            </Field>
+            <Field label="Password" htmlFor="password">
+              <div className="relative">
+                <Input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  className="pr-11"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                 />
-              ) : (
-                <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                  Login verification is not configured. Set RECAPTCHA_SITE_KEY in client/.env and RECAPTCHA_SECRET_KEY in server/.env.
-                </p>
-              )}
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
+                >
+                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+            </Field>
 
-            <div className="mb-5 text-right">
-              <a
-                href="/forgot-password"
-                className="text-sm text-black hover:underline hover:decoration-black"
-              >
-                Reset password
-              </a>
-            </div>
+            {RECAPTCHA_SITE_KEY ? (
+              <RecaptchaV2
+                onChange={setCaptchaToken}
+                onLoadError={() => setError("Could not load reCAPTCHA. Check your connection and reload the page.")}
+                resetVersion={captchaResetVersion}
+              />
+            ) : (
+              <ErrorNote error="Password sign-in is off until RECAPTCHA_SITE_KEY is set in client/.env." />
+            )}
 
-            <button
-              type="submit"
-              disabled={!RECAPTCHA_SITE_KEY}
-              className="mb-5 h-11 w-full rounded-lg bg-black text-sm font-semibold text-white hover:bg-neutral-800"
-            >
-              Login
-            </button>
+            <Button type="submit" size="lg" className="w-full" disabled={busy || !RECAPTCHA_SITE_KEY}>
+              {busy ? "Signing in…" : "Sign in"}
+            </Button>
           </form>
 
-          <div className="mb-5 flex items-center gap-3">
-            <span className="h-px flex-1 bg-neutral-200" />
-            <p className="text-xs text-neutral-600">Or continue with</p>
-            <span className="h-px flex-1 bg-neutral-200" />
-          </div>
-
-          <button
-            type="button"
-            onClick={triggerGoogleLogin}
-            className="mb-6 flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-neutral-400 text-sm font-medium text-black hover:bg-neutral-50"
-          >
+          <Button variant="outline" size="lg" className="mt-3 w-full" onClick={openGoogle} disabled={busy}>
             <GoogleIcon />
-            Google
-          </button>
-
-          <div
-            ref={hiddenGoogleBtn}
-            style={{
-              position: "absolute",
-              opacity: 0,
-              pointerEvents: "none",
-              height: 0,
-              overflow: "hidden",
-            }}
-          >
+            Sign in with Google
+          </Button>
+          <div ref={googleRef} className="pointer-events-none absolute h-0 overflow-hidden opacity-0">
             <GoogleLogin
-              onSuccess={handleGoogleSuccess}
-              onError={() => setError("Google sign-in failed")}
+              onSuccess={(res) => signIn("/api/auth/google", { idToken: res.credential })}
+              onError={() => setError("Google sign-in didn’t finish. Try again.")}
             />
           </div>
 
-          <div className="rounded-lg bg-neutral-50 px-4 py-3 text-center text-sm text-neutral-600">
-            Having trouble signing in?{" "}
-            <a
-              href="/signup"
-              className="border-b border-black font-semibold text-black"
-            >
-              Contact Admin
-            </a>
-          </div>
+          <p className="mt-6 text-sm text-muted-foreground">
+            New here, or forgot your password? Ask your office’s portal admin to add you, then sign in with Google.
+          </p>
         </div>
-      </div>
-    </motion.div>
-    </MotionConfig>
+      </main>
+    </div>
   );
 }
 
@@ -365,4 +269,3 @@ function GoogleIcon() {
     </svg>
   );
 }
-export default App;

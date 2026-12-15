@@ -74,6 +74,7 @@ const isAdmin = (user) => user?.role === "admin";
 const rights = (a, me, req) => ({
   canPin: isAdmin(me),
   canDelete: isAdmin(me) || String(a.createdBy) === String(uid(req)),
+  canEdit: isAdmin(me) || String(a.createdBy) === String(uid(req)),
 });
 
 const fmtDate = (iso) =>
@@ -90,6 +91,8 @@ const toRow = (a) => ({
   office: a.office,
   postedBy: a.createdByName,
   date: fmtDate(a.createdAt),
+  createdAt: a.createdAt,
+  edited: a.edited === true,
   fileCount: a.files.length,
   pinned: a.pinned,
   pinnedBy: a.pinnedBy,
@@ -172,8 +175,7 @@ router.get("/:id", requireAuth, async (req, res) => {
         name: f.name,
         mimeType: f.mimeType,
       })),
-      canDelete: isAdmin(me) || String(a.createdBy) === String(uid(req)),
-      canPin: isAdmin(me),
+      ...rights(a, me, req),
     });
   } catch (err) {
     sendError(res, err, "Could not load announcement");
@@ -280,6 +282,36 @@ router.patch("/:id/pin", requireAuth, async (req, res) => {
     res.json({ pinned: a.pinned, pinnedBy: a.pinnedBy });
   } catch (err) {
     sendError(res, err, "Could not update pin");
+  }
+});
+
+// The person who posted it, or an admin. Changes the title and message only.
+router.patch("/:id", requireAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id))
+      return res.status(404).json({ error: "Announcement not found" });
+    const a = await Announcement.findById(req.params.id);
+    if (!a) return res.status(404).json({ error: "Announcement not found" });
+
+    const me = await currentUser(req);
+    if (!rights(a, me, req).canEdit)
+      return res
+        .status(403)
+        .json({ error: "Only the poster or an admin can edit this" });
+
+    const title =
+      typeof req.body.title === "string" ? req.body.title.trim() : "";
+    const body = typeof req.body.body === "string" ? req.body.body.trim() : "";
+    if (!title || title.length > 200)
+      return res.status(400).json({ error: "Title must be 1-200 characters" });
+    if (!body || body.length > 5000)
+      return res.status(400).json({ error: "Body must be 1-5000 characters" });
+
+    a.set({ title, body, edited: true });
+    await a.save();
+    res.json({ ...toRow(a), ...rights(a, me, req) });
+  } catch (err) {
+    sendError(res, err, "Could not save announcement");
   }
 });
 

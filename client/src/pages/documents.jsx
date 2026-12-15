@@ -1,784 +1,423 @@
-import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Ellipsis, ExternalLink, Eye, Send, Trash2, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
-  Search,
-  MoreVertical,
-  Upload,
-  Cloud,
-  CloudOff,
-  Eye,
-  Trash2,
-  ExternalLink,
-  ClipboardList,
-  Send,
-} from "lucide-react";
-import FilterDropdown from "@/components/FilterDropdown";
-import UploadDocumentModal from "@/components/uploadDocumentModal";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Avatar,
+  EmptyState,
+  ErrorNote,
+  FileIcon,
+  PageHeader,
+  Panel,
+  SearchField,
+  Segments,
+  SkeletonRows,
+  StatusBadge,
+} from "@/components/common";
+import OfficeSelect from "@/components/officeSelect";
 import RequestDocumentModal from "@/components/requestDocumentModal";
+import UploadDocumentModal from "@/components/uploadDocumentModal";
+import { api, useResource } from "@/lib/api";
+import { useAuth } from "@/lib/authContext";
+import { useFeedback } from "@/lib/feedbackContext";
+import { dueLabel, isOpenRequest, isOverdue, plural, shortDate, timeAgo } from "@/lib/format";
+import { officeShort } from "@/lib/offices";
 import { cn } from "@/lib/utils";
-import { AnimatePresence, MotionConfig } from "motion/react";
-import { Skeleton, StreakBar } from "../components/loading";
-import { useAuth } from "../lib/authContext";
 
-const API_URL = import.meta.env.VITE_API_URL;
-
-const officeOptions = [
-  { label: "All offices", value: "all" },
-  { label: "Registrar's Office", value: "Registrar's Office" },
-  { label: "Finance Office", value: "Finance Office" },
-  { label: "Guidance Office", value: "Guidance Office" },
-  { label: "Academic Affairs", value: "Academic Affairs" },
-  { label: "Human Resources", value: "Human Resources" },
-  { label: "Admissions Office", value: "Admissions Office" },
+const EMPTY = [];
+const docStatuses = [
+  { value: "all", label: "All" },
+  { value: "Pending", label: "Needs review" },
+  { value: "Approved", label: "Approved" },
+  { value: "Rejected", label: "Rejected" },
+];
+const requestStates = [
+  { value: "all", label: "All" },
+  { value: "Waiting", label: "Waiting for file" },
+  { value: "Submitted", label: "In review" },
+  { value: "Approved", label: "Approved" },
+  { value: "Rejected", label: "Rejected" },
 ];
 
-const statusOptions = [
-  { label: "All statuses", value: "all" },
-  { label: "Pending", value: "Pending" },
-  { label: "Approved", value: "Approved" },
-  { label: "Rejected", value: "Rejected" },
-];
+const withCounts = (options, rows, key) =>
+  options.map((o) => ({
+    ...o,
+    count: o.value === "all" ? rows.length : rows.filter((r) => r[key] === o.value).length,
+  }));
 
-const statusStyles = {
-  Pending: "bg-yellow-50 text-yellow-700",
-  Approved: "bg-green-50 text-green-700",
-  Rejected: "bg-red-50 text-red-700",
-};
+const headClass = "px-5 py-3 text-left text-[13px] font-medium text-muted-foreground";
+const cellClass = "px-5 py-3.5 align-middle";
 
-const requestStateStyles = {
-  Waiting: "bg-black/5 text-black/60",
-  Submitted: "bg-yellow-50 text-yellow-700",
-  Approved: "bg-green-50 text-green-700",
-  Rejected: "bg-red-50 text-red-700",
-};
-
-// Small profile photo, or the first letter of the email if there is none.
-function Avatar({ email, src }) {
-  const [failed, setFailed] = useState(false);
+function DocumentTable({ docs, onDelete }) {
   return (
-    <div className="w-5 h-5 rounded-full bg-black/5 flex items-center justify-center text-[10px] font-semibold text-black/70 shrink-0 overflow-hidden">
-      {src && !failed ? (
-        <img
-          src={src}
-          alt=""
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-          className="w-full h-full object-cover"
-        />
-      ) : (
-        (email || "?")[0].toUpperCase()
-      )}
-    </div>
+    <table className="block w-full text-sm md:table">
+      <thead className="hidden border-b md:table-header-group">
+        <tr>
+          <th className={headClass}>Document</th>
+          <th className={headClass}>Office</th>
+          <th className={headClass}>Updated</th>
+          <th className={headClass}>Status</th>
+          <th className="w-14">
+            <span className="sr-only">Actions</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody className="block divide-y md:table-row-group">
+        {docs.map((doc) => (
+          <tr
+            key={doc.id}
+            className="relative grid grid-cols-[1fr_auto] gap-y-2 py-3 transition-colors hover:bg-muted/50 md:table-row md:py-0"
+          >
+            <td className={cn(cellClass, "col-span-2 max-w-0 min-w-full py-0 md:w-[42%] md:min-w-0 md:py-3.5")}>
+              <div className="flex items-center gap-3 pr-10 md:pr-0">
+                <FileIcon name={doc.name} />
+                <div className="min-w-0">
+                  <Link to={`/documents/${doc.id}`} className="block truncate text-[15px] font-medium hover:underline">
+                    {doc.name}
+                  </Link>
+                  <span className="block truncate text-[13px] text-muted-foreground">{doc.uploader}</span>
+                </div>
+              </div>
+            </td>
+            <td className={cn(cellClass, "hidden md:table-cell")}>{officeShort(doc.office)}</td>
+            <td className={cn(cellClass, "py-0 pl-13 text-muted-foreground md:py-3.5 md:pl-5 md:whitespace-nowrap")}>
+              <span className="md:hidden">{officeShort(doc.office)}, </span>
+              <time dateTime={doc.modifiedAt} title={new Date(doc.modifiedAt).toLocaleString()}>
+                {timeAgo(doc.modifiedAt)}
+              </time>
+            </td>
+            <td className={cn(cellClass, "py-0 md:py-3.5")}>
+              <StatusBadge status={doc.status} />
+            </td>
+            <td className="absolute top-2 right-2 md:static md:pr-3 md:text-right">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label={`Actions for ${doc.name}`}>
+                    <Ellipsis />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem asChild className="gap-2 py-2">
+                    <Link to={`/documents/${doc.id}`}>
+                      <Eye className="size-4" /> View details
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild className="gap-2 py-2">
+                    <a href={doc.link} target="_blank" rel="noreferrer">
+                      <ExternalLink className="size-4" /> Open in Drive
+                    </a>
+                  </DropdownMenuItem>
+                  {doc.canDelete ? (
+                    <DropdownMenuItem className="gap-2 py-2 text-rejected" onSelect={() => onDelete(doc)}>
+                      <Trash2 className="size-4" /> Delete
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
-function RowMenu({ onView, onDelete }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-
-  // Close when clicking anywhere outside the menu
-  useEffect(() => {
-    if (!open) return;
-    const close = (e) => {
-      if (!ref.current?.contains(e.target)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
-
+function RequestList({ requests, isAdmin, canUploadFor, onUpload, onDelete }) {
   return (
-    <div ref={ref} className="relative">
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className="p-1 rounded hover:bg-black/5"
-        aria-label="Document actions"
-      >
-        <MoreVertical className="w-4 h-4 text-black/40" strokeWidth={1.75} />
-      </button>
+    <ul className="divide-y">
+      {requests.map((r) => (
+        <li key={r.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4">
+          <div className="min-w-0 flex-1 basis-72">
+            <p className="text-[15px] font-medium wrap-break-word">{r.title}</p>
+            {r.note ? <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{r.note}</p> : null}
+            <p className="mt-1.5 flex items-center gap-2 text-[13px] text-muted-foreground">
+              <Avatar name={r.requestedBy} src={r.requestedByPicture} className="size-5 text-[10px]" />
+              <span className="min-w-0 truncate">
+                {r.requestedBy} asked {isAdmin ? officeShort(r.office) : "your office"} on {shortDate(r.createdAt)}
+              </span>
+            </p>
+          </div>
+          {r.dueDate && r.state !== "Approved" ? (
+            <span className={cn("text-sm", isOverdue(r) ? "font-semibold text-rejected" : "text-muted-foreground")}>
+              {dueLabel(r.dueDate)}
+            </span>
+          ) : null}
+          <StatusBadge status={r.state} />
+          <div className="flex items-center gap-2">
+            {r.documentId ? (
+              <Button asChild variant="outline" size="sm">
+                <Link to={`/documents/${r.documentId}`}>View file</Link>
+              </Button>
+            ) : null}
+            {canUploadFor(r) ? (
+              <Button size="sm" onClick={() => onUpload(r)}>
+                <Upload /> {r.state === "Rejected" ? "Upload again" : "Upload"}
+              </Button>
+            ) : null}
+            {isAdmin ? (
+              <Button variant="ghost" size="icon" aria-label={`Delete request ${r.title}`} onClick={() => onDelete(r)}>
+                <Trash2 />
+              </Button>
+            ) : null}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-      {open && (
-        <div className="absolute right-0 top-8 z-10 w-40 bg-white border border-black/10 rounded-lg shadow-lg py-1">
-          <button
-            onClick={() => {
-              setOpen(false);
-              onView();
-            }}
-            className="flex items-center gap-2 w-full px-3 py-2 text-sm text-black hover:bg-black/5"
-          >
-            <Eye className="w-4 h-4" strokeWidth={1.75} />
-            View details
-          </button>
-          <button
-            onClick={() => {
-              setOpen(false);
-              onDelete();
-            }}
-            className="flex items-center gap-2 w-full px-3 py-2 text-sm text-red-600 hover:bg-red-50"
-          >
-            <Trash2 className="w-4 h-4" strokeWidth={1.75} />
-            Delete
-          </button>
-        </div>
-      )}
-    </div>
+function ConnectDrive({ onError }) {
+  const status = useResource("/api/drive/status");
+  const connect = async () => {
+    try {
+      window.location.href = (await api("/api/drive/connect")).url;
+    } catch (err) {
+      onError(err.message);
+    }
+  };
+  return (
+    <EmptyState
+      title="The shared drive isn’t connected"
+      action={status.data?.isSharedOwner ? <Button onClick={connect}>Connect Google Drive</Button> : null}
+    >
+      {status.data?.isSharedOwner
+        ? "Connect your Google account once, and every office can send and open files here."
+        : "Documents will appear once the drive’s owner signs in and connects Google Drive."}
+    </EmptyState>
   );
 }
 
 export default function Documents() {
-  const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("shared"); // "shared" | "requests" | "mine"
-  const [officeFilter, setOfficeFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [search, setSearch] = useState("");
-  const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const [isRequestOpen, setIsRequestOpen] = useState(false);
-  // The request an upload is answering (null for a normal upload)
-  const [uploadRequest, setUploadRequest] = useState(null);
-  const [requests, setRequests] = useState([]);
-  const [requestsLoading, setRequestsLoading] = useState(true);
-  // Offices (with their accounts) the admin can send a request to
-  const [requestOffices, setRequestOffices] = useState([]);
-
-  const [docs, setDocs] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSharedOwner, setIsSharedOwner] = useState(false);
-  // True when the shared drive's owner hasn't connected Google yet
-  const [sharedNeedsConnect, setSharedNeedsConnect] = useState(false);
-  const [error, setError] = useState("");
   const { user } = useAuth();
-  const me = user || {};
+  const { toast, confirm } = useFeedback();
+  const isAdmin = user.role === "admin";
+  const docs = useResource("/api/drive/shared");
+  const requests = useResource("/api/requests");
 
-  const isAdmin = me.role === "admin";
-  // Staff only see their own office's requests, so they don't get an Office column
-  const requestGrid = isAdmin
-    ? "grid-cols-[2fr_1.2fr_1fr_0.8fr_240px]"
-    : "grid-cols-[2fr_1fr_0.8fr_240px]";
-  // Staff can answer a request for their own office while it is waiting or rejected
-  const canUploadFor = (r) =>
-    !!me.office &&
-    r.office === me.office.trim() &&
-    (r.state === "Waiting" || r.state === "Rejected");
-
-  const selectTab = (tab) => {
-    setActiveTab(tab);
-    setError("");
-    if (tab === "shared") {
-      setSharedNeedsConnect(false);
-    }
-  };
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/drive/status`, {
-          credentials: "include",
-        });
-        const data = await res.json();
-        if (!cancelled) setIsSharedOwner(!!data.isSharedOwner);
-      } catch (err) {
-        if (!cancelled) console.error("Drive status check failed:", err);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // Remove the "?drive=..." left in the URL after the Google redirect
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("drive"))
-      window.history.replaceState({}, "", window.location.pathname);
-  }, []);
-
-  // Only the Shared tab loads documents; My Drive just opens Google Drive
-  useEffect(() => {
-    if (activeTab !== "shared") {
-      return;
-    }
-    const controller = new AbortController();
-    (async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/drive/shared`, {
-          credentials: "include",
-          signal: controller.signal,
-        });
-        if (res.status === 503) {
-          setSharedNeedsConnect(true);
-          return;
-        }
-        if (!res.ok) throw new Error("Failed to load documents");
-        setDocs(await res.json());
-      } catch (err) {
-        if (err.name === "AbortError") return;
-        console.error(err);
-        setError("Couldn't load documents. Try again.");
-      } finally {
-        if (!controller.signal.aborted) setIsLoading(false);
-      }
-    })();
-    return () => controller.abort();
-  }, [activeTab]);
-
-  // The Requests tab loads its own list
-  useEffect(() => {
-    if (activeTab !== "requests") return;
-    const controller = new AbortController();
-    (async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/requests`, {
-          credentials: "include",
-          signal: controller.signal,
-        });
-        if (!res.ok) throw new Error("Failed to load requests");
-        setRequests(await res.json());
-      } catch (err) {
-        if (err.name === "AbortError") return;
-        console.error(err);
-        setError("Couldn't load requests. Try again.");
-      } finally {
-        if (!controller.signal.aborted) setRequestsLoading(false);
-      }
-    })();
-    return () => controller.abort();
-  }, [activeTab]);
-
-  const handleConnectDrive = async () => {
-    try {
-      const res = await fetch(`${API_URL}/api/drive/connect`, {
-        credentials: "include",
-      });
-      const data = await res.json();
-      window.location.href = data.url;
-    } catch (err) {
-      console.error("Failed to start Drive connection:", err);
-    }
-  };
-
-  const handleUpload = async (newDoc) => {
-    const formData = new FormData();
-    formData.append("file", newDoc.file);
-    formData.append("office", newDoc.office);
-    if (uploadRequest) formData.append("requestId", uploadRequest.id);
-    if (newDoc.notes) formData.append("notes", newDoc.notes);
-
-    try {
-      const res = await fetch(`${API_URL}/api/drive/upload`, {
-        method: "POST",
-        credentials: "include",
-        body: formData,
-      });
-      if (!res.ok) throw new Error("Upload failed");
-      const row = await res.json();
-      setDocs((prev) => [row, ...prev]);
-      if (uploadRequest) {
-        try {
-          const refreshed = await fetch(`${API_URL}/api/requests`, {
-            credentials: "include",
-          });
-          if (!refreshed.ok) throw new Error("Failed to load requests");
-          setRequests(await refreshed.json());
-        } catch (err) {
-          console.error(err);
-          setError("Couldn't load requests. Try again.");
-        }
-      }
-    } catch (err) {
-      console.error(err);
-      setError("Upload failed. Try again.");
-    }
-  };
-
-  const fetchOffices = async () => {
-    try {
-      const res = await fetch(`${API_URL}/api/requests/offices`, {
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error("Failed to load offices");
-      setRequestOffices(await res.json());
-    } catch (err) {
-      console.error(err);
-      setError("Couldn't load offices. Try again.");
-    }
-  };
-
-  const handleCreateRequest = async (data) => {
-    setError("");
-    try {
-      const res = await fetch(`${API_URL}/api/requests`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || "Could not create request");
-      setRequests((prev) => [...body, ...prev]);
-    } catch (err) {
-      console.error(err);
-      setError(err.message || "Could not create request. Try again.");
-    }
-  };
-
-  const handleDeleteRequest = async (r) => {
-    if (
-      !window.confirm(
-        `Delete the request "${r.title}" for ${r.office}? Any document already uploaded stays in the Shared Drive.`,
-      )
-    )
-      return;
-
-    setError("");
-    try {
-      const res = await fetch(`${API_URL}/api/requests/${r.id}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Delete failed");
-      }
-      setRequests((prev) => prev.filter((x) => x.id !== r.id));
-    } catch (err) {
-      console.error(err);
-      setError(err.message || "Could not delete request. Try again.");
-    }
-  };
-
-  const handleDelete = async (doc) => {
-    if (
-      !window.confirm(
-        `Delete "${doc.name}"? This also removes the file from Google Drive.`,
-      )
-    )
-      return;
-
-    try {
-      const res = await fetch(`${API_URL}/api/drive/${doc.id}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Delete failed");
-      }
-      setDocs((prev) => prev.filter((d) => d.id !== doc.id));
-    } catch (err) {
-      console.error(err);
-      setError(err.message || "Delete failed. Try again.");
-    }
-  };
-
-  // Open Google Drive in a popup window over the portal.
-  // "authuser" hints which Google account to use if several are signed in.
-  const handleOpenDrive = () => {
-    const w = 1100;
-    const h = 760;
-    const left = Math.max(0, window.screenX + (window.outerWidth - w) / 2);
-    const top = Math.max(0, window.screenY + (window.outerHeight - h) / 2);
-
-    const email = me.email || "";
-    const url = new URL("https://drive.google.com/drive/my-drive");
-    if (email) url.searchParams.set("authuser", email);
-
-    const popup = window.open(
-      url.toString(),
-      "gdrive-popup",
-      `popup=yes,width=${w},height=${h},left=${left},top=${top}`,
+  // Filters live in the URL, so they survive going back and can be shared.
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "requests" ? "requests" : "documents";
+  const office = params.get("office") ?? "all";
+  const status = params.get("status") ?? "all";
+  const search = params.get("q") ?? "";
+  const set = (changes) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("drive");
+        for (const [key, value] of Object.entries(changes))
+          if (!value || value === "all") next.delete(key);
+          else next.set(key, value);
+        return next;
+      },
+      { replace: true },
     );
-    if (!popup) {
-      setError(
-        "Your browser blocked the pop-up. Allow pop-ups for this site and try again.",
-      );
+
+  const [uploadFor, setUploadFor] = useState(null);
+  const [uploadOpen, setUploadOpen] = useState(() => params.has("new") && tab === "documents");
+  const [requestOpen, setRequestOpen] = useState(() => params.has("new") && tab === "requests" && isAdmin);
+
+  const onDocuments = tab === "documents";
+  const source = onDocuments ? docs : requests;
+  const statusKey = onDocuments ? "status" : "state";
+  const query = search.trim().toLowerCase();
+  const inScope = (source.data ?? EMPTY).filter(
+    (row) =>
+      (office === "all" || row.office === office) &&
+      (!query || [row.name, row.title, row.note, row.uploader].some((f) => f?.toLowerCase().includes(query))),
+  );
+  const rows = status === "all" ? inScope : inScope.filter((row) => row[statusKey] === status);
+  const filtered = office !== "all" || status !== "all" || !!query;
+  const driveOff = onDocuments && docs.error?.status === 503;
+  const openRequests = (requests.data ?? EMPTY).filter(isOpenRequest).length;
+
+  const canUploadFor = (r) => !!user.office && r.office === user.office.trim() && isOpenRequest(r);
+
+  const deleteDoc = async (doc) => {
+    const ok = await confirm({
+      title: "Delete this document?",
+      description: `“${doc.name}” and its comments will be removed here and from Google Drive. This can’t be undone.`,
+      action: "Delete document",
+    });
+    if (!ok) return;
+    try {
+      await api(`/api/drive/${doc.id}`, { method: "DELETE" });
+      docs.setData((list) => list.filter((d) => d.id !== doc.id));
+      requests.reload();
+      toast("Document deleted");
+    } catch (err) {
+      toast(err.message, "error");
     }
   };
 
-  const query = search.trim().toLowerCase();
-  const filtered = docs.filter((doc) => {
-    if (query && !doc.name?.toLowerCase().includes(query)) return false;
-    if (officeFilter !== "all" && doc.office !== officeFilter) return false;
-    if (statusFilter !== "all" && doc.status !== statusFilter) return false;
-    return true;
-  });
+  const deleteRequest = async (r) => {
+    const ok = await confirm({
+      title: "Delete this request?",
+      description: `${officeShort(r.office)} will no longer see “${r.title}”. A file already sent for it stays in Documents.`,
+      action: "Delete request",
+    });
+    if (!ok) return;
+    try {
+      await api(`/api/requests/${r.id}`, { method: "DELETE" });
+      requests.setData((list) => list.filter((x) => x.id !== r.id));
+      toast("Request deleted");
+    } catch (err) {
+      toast(err.message, "error");
+    }
+  };
 
   return (
-    <MotionConfig reducedMotion="user">
-    <div className="flex flex-col gap-4">
-      {isLoading && <p role="status" className="sr-only">Loading...</p>}
-      {/* Tabs */}
-      <div className="flex items-center gap-1 bg-black/5 rounded-lg p-1 w-fit">
-        <button
-          onClick={() => selectTab("shared")}
-          className={cn(
-            "flex items-center gap-1.5 px-3 h-8 rounded-md text-sm font-medium transition-colors",
-            activeTab === "shared"
-              ? "bg-white text-black shadow-sm"
-              : "text-black/60 hover:text-black",
-          )}
-        >
-          <Cloud className="w-4 h-4" strokeWidth={1.75} />
-          Shared Drive
-        </button>
-        <button
-          onClick={() => selectTab("requests")}
-          className={cn(
-            "flex items-center gap-1.5 px-3 h-8 rounded-md text-sm font-medium transition-colors",
-            activeTab === "requests"
-              ? "bg-white text-black shadow-sm"
-              : "text-black/60 hover:text-black",
-          )}
-        >
-          <ClipboardList className="w-4 h-4" strokeWidth={1.75} />
-          Requests
-        </button>
-        <button
-          onClick={() => selectTab("mine")}
-          className={cn(
-            "flex items-center gap-1.5 px-3 h-8 rounded-md text-sm font-medium transition-colors",
-            activeTab === "mine"
-              ? "bg-white text-black shadow-sm"
-              : "text-black/60 hover:text-black",
-          )}
-        >
-          <Cloud className="w-4 h-4" strokeWidth={1.75} />
-          My Drive
-        </button>
+    <>
+      <PageHeader
+        title="Documents"
+        description={
+          onDocuments
+            ? "Files every office has sent for review, kept in the shared Google Drive."
+            : isAdmin
+              ? "Files you’ve asked offices to send."
+              : "Files your office has been asked to send."
+        }
+      >
+        <Button asChild variant="ghost">
+          <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer">
+            <ExternalLink /> My Google Drive
+          </a>
+        </Button>
+        {isAdmin ? (
+          <Button variant={onDocuments ? "outline" : "default"} onClick={() => setRequestOpen(true)}>
+            <Send /> Request document
+          </Button>
+        ) : null}
+        {onDocuments || !isAdmin ? (
+          <Button onClick={() => setUploadOpen(true)} disabled={driveOff}>
+            <Upload /> Upload document
+          </Button>
+        ) : null}
+      </PageHeader>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Segments
+          label="Section"
+          value={tab}
+          onChange={(value) => set({ tab: value === "requests" ? value : "", status: "", new: "" })}
+          options={[
+            { value: "documents", label: "Files" },
+            { value: "requests", label: "Requests", count: openRequests },
+          ]}
+        />
+        <SearchField
+          label={onDocuments ? "Search files" : "Search requests"}
+          value={search}
+          onChange={(q) => set({ q })}
+        />
+        {isAdmin || onDocuments ? (
+          <OfficeSelect
+            aria-label="Filter by office"
+            allLabel="All offices"
+            value={office}
+            onChange={(value) => set({ office: value })}
+            className="w-40"
+          />
+        ) : null}
       </div>
 
-      {error && (
-        <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">
-          {error}
-        </p>
-      )}
+      {driveOff ? null : <ErrorNote error={source.error} onRetry={source.reload} />}
 
-      {activeTab === "requests" ? (
-        <>
-          {isAdmin && (
-            <div className="flex justify-end">
-              <button
-                onClick={() => {
-                  fetchOffices();
-                  setIsRequestOpen(true);
-                }}
-                className="flex items-center gap-2 bg-black text-white rounded-lg px-4 h-10 text-sm font-medium hover:bg-neutral-800"
-              >
-                <Send className="w-4 h-4" strokeWidth={1.75} />
-                Request document
-              </button>
-            </div>
-          )}
-
-          <div className="bg-white border border-black/10 rounded-xl">
-            <div
-              className={cn(
-                "grid gap-4 px-5 py-3 border-b border-black/10",
-                requestGrid,
-              )}
-            >
-              <span className="text-xs font-medium text-black/40 tracking-wide">
-                REQUEST
-              </span>
-              {isAdmin && (
-                <span className="text-xs font-medium text-black/40 tracking-wide">
-                  OFFICE
-                </span>
-              )}
-              <span className="text-xs font-medium text-black/40 tracking-wide">
-                REQUESTED
-              </span>
-              <span className="text-xs font-medium text-black/40 tracking-wide ml-8">
-                STATUS
-              </span>
-              <span />
-            </div>
-
-            <div className="flex flex-col divide-y divide-black/5">
-              {requestsLoading ? (
-                Array.from({ length: 5 }, (_, index) => <div key={index} className={cn("grid gap-4 items-center px-5 py-3.5", requestGrid)}><Skeleton className="h-5 w-3/4" />{isAdmin && <Skeleton className="h-5 w-2/3" />}<Skeleton className="h-5 w-2/3" /><Skeleton className="h-6 w-16" /><Skeleton className="h-8 w-20 justify-self-end" /></div>)
-              ) : requests.length === 0 ? (
-                <div className="py-10 text-center text-sm text-black/40">
-                  No requests yet.
-                </div>
-              ) : (
-                requests.map((r) => (
-                  <div
-                    key={r.id}
-                    className={cn(
-                      "grid gap-4 items-center px-5 py-3.5",
-                      requestGrid,
-                    )}
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm text-black font-medium truncate">
-                        {r.title}
-                      </p>
-                      {r.note && (
-                        <p className="text-xs text-black/40 truncate">
-                          {r.note}
-                        </p>
-                      )}
-                    </div>
-                    {isAdmin && (
-                      <div className="min-w-0">
-                        <p
-                          className={cn(
-                            "text-sm text-black",
-                            r.officeEmail && "pl-6.5",
-                          )}
-                        >
-                          {r.office}
-                        </p>
-                        {r.officeEmail && (
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <Avatar
-                              email={r.officeEmail}
-                              src={r.officePicture}
-                            />
-                            <p className="text-xs text-black/40 truncate">
-                              {r.officeEmail}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    <div>
-                      <p className="text-sm text-black/60 pl-6.5">
-                        {r.date}
-                      </p>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <Avatar
-                          email={r.requestedByEmail || r.requestedBy}
-                          src={r.requestedByPicture}
-                        />
-                        <p className="text-xs text-black/40 truncate">
-                          {r.requestedByEmail || r.requestedBy}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={cn(
-                        "text-xs font-medium px-2 py-1 rounded-full w-fit ml-4",
-                        requestStateStyles[r.state],
-                      )}
-                    >
-                      {r.state}
-                    </span>
-                    <div className="flex justify-end gap-2">
-                      {r.documentId && (
-                        <button
-                          onClick={() => navigate(`/documents/${r.documentId}`)}
-                          className="border border-black/10 text-black text-xs font-medium px-3 h-8 rounded-lg hover:bg-black/5"
-                        >
-                          View
-                        </button>
-                      )}
-                      {canUploadFor(r) && (
-                        <button
-                          onClick={() => {
-                            setUploadRequest(r);
-                            setIsUploadOpen(true);
-                          }}
-                          className="bg-black text-white text-xs font-medium px-3 h-8 rounded-lg hover:bg-neutral-800"
-                        >
-                          {r.state === "Rejected" ? "Upload again" : "Upload"}
-                        </button>
-                      )}
-                      {isAdmin && (
-                        <button
-                          onClick={() => handleDeleteRequest(r)}
-                          className="p-2 rounded-lg text-red-600 hover:bg-red-50"
-                          aria-label="Delete request"
-                          title="Delete request"
-                        >
-                          <Trash2 className="w-4 h-4" strokeWidth={1.75} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </>
-      ) : activeTab === "mine" ? (
-        <div className="bg-white border border-black/10 rounded-xl flex flex-col items-center justify-center py-24">
-          <Cloud className="w-8 h-8 text-black/30 mb-3" strokeWidth={1.5} />
-          <p className="text-sm text-black/50 mb-4">
-            Your personal Google Drive
-          </p>
-          <button
-            onClick={handleOpenDrive}
-            className="flex items-center gap-2 bg-black text-white rounded-lg px-4 h-10 text-sm font-medium hover:bg-neutral-800"
-          >
-            <ExternalLink className="w-4 h-4" strokeWidth={1.75} />
-            Open Google Drive
-          </button>
-        </div>
-      ) : sharedNeedsConnect ? (
-        <div className="bg-white border border-black/10 rounded-xl flex flex-col items-center justify-center py-16">
-          <CloudOff className="w-8 h-8 text-black/30 mb-3" strokeWidth={1.5} />
-          <p className="text-sm font-medium text-black mb-1">
-            The shared drive isn't connected
-          </p>
-          {isSharedOwner ? (
-            <>
-              <p className="text-sm text-black/50 mb-4">
-                Connect your Google account once so everyone can use the shared
-                drive.
-              </p>
-              <button
-                onClick={handleConnectDrive}
-                className="flex items-center gap-2 bg-black text-white rounded-lg px-4 h-10 text-sm font-medium hover:bg-neutral-800"
-              >
-                Connect Google Drive
-              </button>
-            </>
-          ) : (
-            <p className="text-sm text-black/50">
-              Ask the shared drive owner to connect it.
-            </p>
-          )}
-        </div>
-      ) : (
-        <>
-          {/* Search + filters + upload */}
-          <div className="flex items-center gap-3">
-            <div className="flex-1 flex items-center gap-2 bg-white border border-black/10 rounded-lg px-3 h-10">
-              <Search className="w-4 h-4 text-black/40" strokeWidth={1.75} />
-              <input
-                type="text"
-                placeholder="Search documents..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="flex-1 text-sm outline-none placeholder:text-black/40"
+      <Panel>
+        {driveOff ? (
+          <ConnectDrive onError={(message) => toast(message, "error")} />
+        ) : (
+          <>
+            <div className="border-b px-5 py-3">
+              <Segments
+                label="Filter by status"
+                className="w-fit bg-transparent p-0 [&_[aria-pressed=true]]:bg-accent [&_[aria-pressed=true]]:shadow-none"
+                value={status}
+                onChange={(value) => set({ status: value })}
+                options={withCounts(onDocuments ? docStatuses : requestStates, inScope, statusKey)}
               />
             </div>
-
-            <FilterDropdown
-              label="All offices"
-              options={officeOptions}
-              value={officeFilter}
-              onSelect={setOfficeFilter}
-            />
-
-            <FilterDropdown
-              label="All statuses"
-              options={statusOptions}
-              value={statusFilter}
-              onSelect={setStatusFilter}
-            />
-
-            <button
-              onClick={() => setIsUploadOpen(true)}
-              className="flex items-center gap-2 bg-black text-white rounded-lg px-4 h-10 text-sm font-medium hover:bg-neutral-800"
-            >
-              <Upload className="w-4 h-4" strokeWidth={1.75} />
-              Upload document
-            </button>
-          </div>
-
-          {/* Table */}
-          <div className="bg-white border border-black/10 rounded-xl">
-            <div className="grid grid-cols-[2fr_1.2fr_1fr_0.8fr_40px] gap-4 px-5 py-3 border-b border-black/10">
-              <span className="text-xs font-medium text-black/40 tracking-wide">
-                NAME
-              </span>
-              <span className="text-xs font-medium text-black/40 tracking-wide">
-                OFFICE / UPLOADER
-              </span>
-              <span className="text-xs font-medium text-black/40 tracking-wide">
-                MODIFIED
-              </span>
-              <span className="text-xs font-medium text-black/40 tracking-wide">
-                STATUS
-              </span>
-              <span />
-            </div>
-
-            <div className="flex flex-col divide-y divide-black/5">
-              {isLoading ? (
-                Array.from({ length: 5 }, (_, index) => <div key={index} className="grid grid-cols-[2fr_1.2fr_1fr_0.8fr_40px] gap-4 items-center px-5 py-3.5"><Skeleton className="h-5 w-3/4" /><Skeleton className="h-5 w-2/3" /><Skeleton className="h-5 w-2/3" /><Skeleton className="h-6 w-16" /><Skeleton className="h-5 w-5" /></div>)
-              ) : filtered.length === 0 ? (
-                <div className="py-10 text-center text-sm text-black/40">
-                  No documents yet.
-                </div>
+            {source.loading ? (
+              <SkeletonRows rows={6} />
+            ) : rows.length === 0 ? (
+              filtered ? (
+                <EmptyState
+                  title={onDocuments ? "No files match" : "No requests match"}
+                  action={
+                    <Button variant="outline" onClick={() => set({ q: "", office: "", status: "" })}>
+                      Clear filters
+                    </Button>
+                  }
+                >
+                  Try another office or status, or a shorter search.
+                </EmptyState>
+              ) : onDocuments ? (
+                <EmptyState
+                  title="No files yet"
+                  action={<Button onClick={() => setUploadOpen(true)}>Upload the first document</Button>}
+                >
+                  Files appear here as soon as an office sends them.
+                </EmptyState>
               ) : (
-                filtered.map((doc) => (
-                  <div
-                    key={doc.id}
-                    className="grid grid-cols-[2fr_1.2fr_1fr_0.8fr_40px] gap-4 items-center px-5 py-3.5"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="text-green-600 text-sm">▲</span>
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/documents/${doc.id}`)}
-                        className="text-sm text-blue-700 font-medium hover:underline cursor-pointer text-left truncate"
-                      >
-                        {doc.name}
-                      </button>
-                    </div>
-                    <div>
-                      <p className="text-sm text-black dark:text-white pl-6.5">
-                        {doc.office}
-                      </p>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <Avatar
-                          email={doc.uploader}
-                          src={doc.uploaderPicture}
-                        />
-                        <p className="text-xs text-black/40 truncate">
-                          {doc.uploader}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="text-sm text-black/60">{doc.date}</span>
-                    <span
-                      className={cn(
-                        "text-xs font-medium px-2 py-1 rounded-full w-fit",
-                        statusStyles[doc.status],
-                      )}
-                    >
-                      {doc.status}
-                    </span>
-                    <RowMenu
-                      onView={() => navigate(`/documents/${doc.id}`)}
-                      onDelete={() => handleDelete(doc)}
-                    />
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 px-5 py-3 border-t border-black/10">
-              <span className="text-green-600 text-sm">▲</span>
-              <span className="text-xs text-black/50">
-                Files are stored in your school's shared Google Drive folder
-              </span>
-            </div>
-          </div>
-        </>
-      )}
+                <EmptyState
+                  title="No requests yet"
+                  action={isAdmin ? <Button onClick={() => setRequestOpen(true)}>Request a document</Button> : null}
+                >
+                  {isAdmin
+                    ? "Ask one or more offices for a file and follow it from here."
+                    : "When an admin asks your office for a file, you’ll answer it here."}
+                </EmptyState>
+              )
+            ) : onDocuments ? (
+              <DocumentTable docs={rows} onDelete={deleteDoc} />
+            ) : (
+              <RequestList
+                requests={rows}
+                isAdmin={isAdmin}
+                canUploadFor={canUploadFor}
+                onUpload={(r) => {
+                  setUploadFor(r);
+                  setUploadOpen(true);
+                }}
+                onDelete={deleteRequest}
+              />
+            )}
+          </>
+        )}
+      </Panel>
 
       <UploadDocumentModal
-        isOpen={isUploadOpen}
+        open={uploadOpen}
+        request={uploadFor}
         onClose={() => {
-          setIsUploadOpen(false);
-          setUploadRequest(null);
+          setUploadOpen(false);
+          setUploadFor(null);
+          if (params.has("new")) set({ new: "" });
         }}
-        onUpload={handleUpload}
-        requestTitle={uploadRequest?.title}
-        requestNote={uploadRequest?.note}
+        onUploaded={(row) => {
+          docs.setData((list) => [row, ...(list ?? EMPTY)]);
+          requests.reload();
+          toast("Document uploaded and sent for review");
+        }}
       />
-
       <RequestDocumentModal
-        isOpen={isRequestOpen}
-        onClose={() => setIsRequestOpen(false)}
-        onSubmit={handleCreateRequest}
-        offices={requestOffices}
+        open={requestOpen}
+        onClose={() => {
+          setRequestOpen(false);
+          if (params.has("new")) set({ new: "" });
+        }}
+        onCreated={(created) => {
+          requests.setData((list) => [...created, ...(list ?? EMPTY)]);
+          set({ tab: "requests", status: "", q: "", office: "", new: "" });
+          toast(`Request sent to ${plural(created.length, "office")}`);
+        }}
       />
-      <AnimatePresence>{isLoading && <StreakBar />}</AnimatePresence>
-    </div>
-    </MotionConfig>
+    </>
   );
 }
