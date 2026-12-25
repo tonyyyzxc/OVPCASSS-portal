@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { Calendar, FileText, LayoutDashboard, LogOut, Megaphone, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
+import packageJson from "../../package.json";
 
 const navItems = [
   { to: "/dashboard", title: "Dashboard", icon: LayoutDashboard },
@@ -60,6 +61,13 @@ export default function SidebarNav({ onNavigate, onLogout, loggingOut }) {
           <LogOut aria-hidden="true" strokeWidth={1.8} />
           {loggingOut ? "Logging out…" : "Log out"}
         </button>
+        <NavLink
+          to="/about"
+          onClick={onNavigate}
+          className="mx-3 mt-2 flex min-h-11 items-center justify-center rounded-md text-[12px] text-white/45 transition-colors hover:bg-white/8 hover:text-white"
+        >
+          <span>Version {packageJson.version}</span>
+        </NavLink>
       </div>
     </div>
   );

@@ -15,6 +15,7 @@ import {
   isGoogleCalendarConfigured,
   syncScheduleEvent,
 } from "../utils/googleCalendar.js";
+import { decryptSecret, encryptSecret } from "../utils/encryption.js";
 
 const router = express.Router();
 const OFFICES = [
@@ -163,7 +164,7 @@ router.get("/google/callback", requireAuth, async (req, res) => {
       {
         key: "primary",
         connectedEmail,
-        refreshToken: tokens.refresh_token,
+        refreshToken: encryptSecret(tokens.refresh_token),
         connectedBy: req.user._id,
         connectedAt: new Date(),
       },
@@ -203,7 +204,7 @@ router.post("/sync", requireAuth, async (req, res) => {
     const events = await ScheduleEvent.find().sort({ startTime: 1 });
     const results = await syncEventsToCalendar(
       events,
-      calendarClient(connection.refreshToken),
+      calendarClient(decryptSecret(connection.refreshToken)),
     );
     res.json({ ...results, connectedEmail: connection.connectedEmail });
   } catch (error) {
@@ -276,7 +277,7 @@ router.delete("/:id", requireAuth, async (req, res) => {
         ? await GoogleCalendarConnection.findOne({ key: "primary" }).select("+refreshToken")
         : null;
       if (connection) {
-        await deleteGoogleScheduleEvent(event, calendarClient(connection.refreshToken));
+        await deleteGoogleScheduleEvent(event, calendarClient(decryptSecret(connection.refreshToken)));
       }
     } catch (error) {
       console.error(`Google Calendar delete failed for schedule event ${event.id}:`, error.message);

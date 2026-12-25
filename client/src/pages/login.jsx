@@ -52,7 +52,7 @@ function RecaptchaV2({ onChange, onLoadError, resetVersion }) {
     if (!wrapper) return;
 
     const resizeObserver = new ResizeObserver(([entry]) => {
-      setScale(entry.contentRect.width / 304);
+      setScale(Math.min(entry.contentRect.width / 304, 0.88));
     });
     resizeObserver.observe(wrapper);
     return () => resizeObserver.disconnect();

@@ -15,13 +15,32 @@ const failure = (message, status, code) =>
 // JSON request to the portal API. Throws an Error with a readable message.
 export async function api(path, { method = "GET", body, signal } = {}) {
   const isForm = body instanceof FormData;
+  let csrfToken = null;
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method.toUpperCase())) {
+    csrfToken = document.cookie
+      .split("; ")
+      .find((row) => row.startsWith("csrf_token="))
+      ?.split("=")[1];
+    if (!csrfToken) {
+      const csrfResponse = await fetch(`${API_URL}/api/auth/csrf`, {
+        credentials: "include",
+      });
+      if (csrfResponse.ok) {
+        const csrf = await csrfResponse.json();
+        csrfToken = csrf.csrfToken;
+      }
+    }
+  }
   let res;
   try {
     res = await fetch(`${API_URL}${path}`, {
       method,
       signal,
       credentials: "include",
-      headers: body && !isForm ? { "Content-Type": "application/json" } : {},
+      headers: {
+        ...(body && !isForm ? { "Content-Type": "application/json" } : {}),
+        ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+      },
       body: isForm ? body : body && JSON.stringify(body),
     });
   } catch (err) {
@@ -37,10 +56,23 @@ export async function api(path, { method = "GET", body, signal } = {}) {
 // Form upload that reports progress (0-100), which fetch can't do.
 export const uploadForm = (path, form, onProgress) =>
   new Promise((resolve, reject) => {
+    const getCsrf = async () => {
+      let token = document.cookie
+        .split("; ")
+        .find((row) => row.startsWith("csrf_token="))
+        ?.split("=")[1];
+      if (!token) {
+        const response = await fetch(`${API_URL}/api/auth/csrf`, { credentials: "include" });
+        if (response.ok) token = (await response.json()).csrfToken;
+      }
+      return token;
+    };
+    getCsrf().then((csrfToken) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `${API_URL}${path}`);
     xhr.withCredentials = true;
     xhr.responseType = "json";
+    if (csrfToken) xhr.setRequestHeader("X-CSRF-Token", csrfToken);
     xhr.upload.onprogress = (e) =>
       e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
     xhr.onerror = () => reject(failure(OFFLINE, 0));
@@ -55,6 +87,7 @@ export const uploadForm = (path, form, onProgress) =>
             ),
           );
     xhr.send(form);
+    }).catch(reject);
   });
 
 // Loads a path once per mount. `path` may be null to skip.

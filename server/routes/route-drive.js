@@ -1,6 +1,6 @@
 import express from "express";
 import multer from "multer";
-import jwt from "jsonwebtoken";
+import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 
 import { requireAuth } from "../middleware/auth.js";
@@ -10,6 +10,7 @@ import Comment from "../models/comment.js";
 import Request, { stateOf } from "../models/request.js";
 import * as drive from "../utils/drive.js";
 import { previewKind, googleTypeFor } from "../utils/preview.js";
+import { decryptSecret, encryptSecret } from "../utils/encryption.js";
 
 const router = express.Router();
 const upload = multer({
@@ -85,7 +86,7 @@ export async function sharedDrive() {
     throw err;
   }
 
-  const d = drive.userDrive(owner.driveRefreshToken);
+  const d = drive.userDrive(decryptSecret(owner.driveRefreshToken));
 
   // Files live in OVPCASSS Shared / Pending | Approved | Rejected.
   // Folder ids are cached so we don't look them up on every request.
@@ -157,9 +158,13 @@ router.get("/connect", requireAuth, async (req, res) => {
       return res.status(403).json({
         error: "Only the shared drive owner can connect Google Drive",
       });
-
-    const state = jwt.sign({ id: uid(req) }, process.env.JWT_SECRET, {
-      expiresIn: "10m",
+    const state = randomBytes(32).toString("hex");
+    res.cookie("drive_oauth_state", state, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 10 * 60 * 1000,
+      path: "/api/drive/callback",
     });
     res.json({ url: drive.getAuthUrl(state) });
   } catch (err) {
@@ -170,17 +175,27 @@ router.get("/connect", requireAuth, async (req, res) => {
 
 // Google redirects the browser here, so there is no Bearer header.
 // Identity comes from the signed `state`.
-router.get("/callback", async (req, res) => {
+router.get("/callback", requireAuth, async (req, res) => {
   try {
     const { code, state } = req.query;
-    const { id } = jwt.verify(state, process.env.JWT_SECRET);
+    const stateCookie = req.cookies?.drive_oauth_state;
+    res.clearCookie("drive_oauth_state", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/api/drive/callback",
+    });
+    if (typeof state !== "string" || !stateCookie || state !== stateCookie)
+      throw new Error("Invalid OAuth state");
+
+    const user = await User.findById(uid(req)).select("email");
+    if (!isSharedOwnerEmail(user?.email))
+      throw new Error("Only the shared drive owner can connect Google Drive");
 
     const { tokens } = await drive.oauthClient().getToken(code);
     if (!tokens.refresh_token) throw new Error("No refresh token returned");
-
-    // TODO: encrypt before storing
-    await User.findByIdAndUpdate(id, {
-      driveRefreshToken: tokens.refresh_token,
+    await User.findByIdAndUpdate(user._id, {
+      driveRefreshToken: encryptSecret(tokens.refresh_token),
     });
     res.redirect(`${process.env.CLIENT_URL}/documents?drive=connected`);
   } catch (err) {
@@ -199,10 +214,22 @@ router.get("/status", requireAuth, async (req, res) => {
 
 router.get("/shared", requireAuth, async (req, res) => {
   try {
+    const me = await currentUser(req);
     const { d, folders } = await sharedDrive();
     // Older uploads may still sit in the root folder, so list that too.
     const files = await drive.listFolder(d, Object.values(folders));
-    res.json(await toRows(files, "shared", req.user));
+    let visibleFiles = files;
+    if (!isAdmin(me)) {
+      const office = me?.office?.trim();
+      const metas = await DocumentMeta.find({
+        scope: "shared",
+        driveFileId: { $in: files.map((file) => file.id) },
+        $or: [{ ownerUserId: me._id }, { office }],
+      }).select("driveFileId");
+      const allowedIds = new Set(metas.map((meta) => meta.driveFileId));
+      visibleFiles = files.filter((file) => allowedIds.has(file.id));
+    }
+    res.json(await toRows(visibleFiles, "shared", me));
   } catch (err) {
     folderCache.clear(); // folders may have been removed in Drive; look them up again
     sendError(res, err, "Failed to load shared documents");
@@ -283,6 +310,16 @@ async function loadDoc(req, res) {
     scope: "shared",
   });
   if (!meta) {
+    res.status(404).json({ error: "Document not found" });
+    return null;
+  }
+
+  const me = await currentUser(req);
+  const canView =
+    isAdmin(me) ||
+    String(meta.ownerUserId) === String(me?._id) ||
+    meta.office === me?.office?.trim();
+  if (!me || !canView) {
     res.status(404).json({ error: "Document not found" });
     return null;
   }

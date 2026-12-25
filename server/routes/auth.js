@@ -1,4 +1,5 @@
 import express from "express";
+import { rateLimit } from "express-rate-limit";
 import { verifyGoogleToken } from "../utils/googleAuth.js";
 import { signToken, verifyToken } from "../utils/jwt.js";
 import { hashPassword, comparePassword } from "../utils/passwordHash.js";
@@ -8,6 +9,13 @@ import User from "../models/users.js";
 import { requireAuth } from "../middleware/auth.js";
 
 const router = express.Router();
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many login attempts. Try again later." },
+});
 
 // Uploaded photo wins; otherwise fall back to the Google photo.
 const displayPicture = (u) => u.picture || u.googlePicture || "";
@@ -33,6 +41,15 @@ const sessionToken = (user) =>
     },
     "7d",
   );
+
+async function rotateSession(user) {
+  const nextVersion = (user.tokenVersion ?? 0) + 1;
+  await User.updateOne({ _id: user._id }, {
+    $set: { tokenVersion: nextVersion, failedLoginAttempts: 0, lockedUntil: null, lastFailedLoginAt: null },
+  });
+  user.tokenVersion = nextVersion;
+  return sessionToken(user);
+}
 
 async function requireLoginRecaptcha(req, res, token) {
   if (!process.env.RECAPTCHA_SECRET_KEY?.trim()) {
@@ -71,13 +88,20 @@ router.post("/google", async (req, res) => {
         error: "No account found for this email. Ask an admin to invite you.",
       });
     }
+    if (user.googleId && user.googleId !== payload.sub)
+      return res.status(401).json({ error: "Google authentication failed" });
 
     let changed = false;
 
     if (!user.googleId) {
-      user.googleId = payload.sub;
-      user.status = "active";
-      changed = true;
+      const linked = await User.findOneAndUpdate(
+        { _id: user._id, googleId: null },
+        { $set: { googleId: payload.sub, status: "active" } },
+        { new: true },
+      );
+      if (!linked) return res.status(401).json({ error: "Google authentication failed" });
+      Object.assign(user, linked);
+      changed = false;
     }
 
     // Fill the name from Google only if an admin hasn't set one.
@@ -95,7 +119,7 @@ router.post("/google", async (req, res) => {
 
     if (changed) await user.save();
 
-    setSessionCookie(res, sessionToken(user));
+    setSessionCookie(res, await rotateSession(user));
 
     res.json({ user: publicUser(user) });
   } catch (err) {
@@ -105,22 +129,34 @@ router.post("/google", async (req, res) => {
 });
 
 // POST /api/auth/login  (password-based, for invited users who set a password instead)
-router.post("/login", async (req, res) => {
+router.post("/login", loginLimiter, async (req, res) => {
   try {
     const { email, password, captchaToken } = req.body ?? {};
     if (!(await requireLoginRecaptcha(req, res, captchaToken))) return;
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const user = await User.findOne({ email: normalizedEmail }).select(
+      "+failedLoginAttempts +lockedUntil +lastFailedLoginAt",
+    );
 
     if (!user || !user.passwordHash) {
       return res.status(401).json({ error: "Invalid credentials" });
     }
+    if (user.lockedUntil && user.lockedUntil.getTime() > Date.now())
+      return res.status(423).json({ error: "Account temporarily locked. Try again later." });
 
     const isMatch = await comparePassword(password, user.passwordHash);
     if (!isMatch) {
+      const attempts = (user.failedLoginAttempts ?? 0) + 1;
+      const updates = {
+        failedLoginAttempts: attempts,
+        lastFailedLoginAt: new Date(),
+      };
+      if (attempts >= 5) updates.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+      await User.updateOne({ _id: user._id }, { $set: updates });
       return res.status(401).json({ error: "Invalid credentials" });
     }
 
-    setSessionCookie(res, sessionToken(user));
+    setSessionCookie(res, await rotateSession(user));
 
     res.json({ user: publicUser(user) });
   } catch (err) {
