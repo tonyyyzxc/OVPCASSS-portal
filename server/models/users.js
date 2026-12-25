@@ -32,6 +32,9 @@ const userSchema = new mongoose.Schema(
     picture: { type: String, default: "" }, // photo the user uploaded
     googlePicture: { type: String, default: "" }, // synced from Google login
     tokenVersion: { type: Number, default: 0 },
+    failedLoginAttempts: { type: Number, default: 0, select: false },
+    lockedUntil: { type: Date, default: null, select: false },
+    lastFailedLoginAt: { type: Date, default: null, select: false },
     driveRefreshToken: { type: String, select: false },
   },
   { timestamps: true },
