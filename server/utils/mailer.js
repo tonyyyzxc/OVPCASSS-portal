@@ -1,16 +1,28 @@
 import nodemailer from "nodemailer";
 
 export async function sendInviteEmail(user) {
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.MAIL_USER,
-      pass: process.env.MAIL_APP_PASSWORD,
-    },
-  });
+  const host = process.env.MAIL_HOST?.trim();
+  const mailUser = process.env.MAIL_USER?.trim();
+  const pass = process.env.MAIL_PASS?.trim() || process.env.MAIL_APP_PASSWORD?.trim();
+  const from = process.env.MAIL_FROM?.trim() || (mailUser ? `"OVPCASSS Portal" <${mailUser}>` : "");
+
+  if (!mailUser || !pass || !from)
+    throw new Error("Email configuration is incomplete");
+
+  const transporter = host
+    ? nodemailer.createTransport({
+        host,
+        port: Number(process.env.MAIL_PORT || 587),
+        secure: process.env.MAIL_SECURE === "true",
+        auth: { user: mailUser, pass },
+      })
+    : nodemailer.createTransport({
+        service: "gmail",
+        auth: { user: mailUser, pass },
+      });
 
   const info = await transporter.sendMail({
-    from: `"OVPCASSS Portal" <${process.env.MAIL_USER}>`,
+    from,
     to: user.email,
     subject: "You've been invited to the OVPCASSS Portal",
     text:
