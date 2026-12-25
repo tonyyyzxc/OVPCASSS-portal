@@ -71,6 +71,7 @@ PORT=5000
 CLIENT_URL=http://localhost:5173
 MONGODB_URL=your_mongodb_connection_string
 JWT_SECRET=your_long_random_secret
+SECRET_ENCRYPTION_KEY=your_32_byte_base64_or_64_character_hex_key
 
 GOOGLE_CLIENT_ID=your_google_oauth_client_id
 GOOGLE_CLIENT_SECRET=your_google_oauth_client_secret
@@ -82,6 +83,11 @@ SHARED_OWNER_EMAIL=google_account_used_for_shared_drive
 RECAPTCHA_SECRET_KEY=your_recaptcha_secret_key
 MAIL_USER=your_sender_email
 MAIL_APP_PASSWORD=your_mail_app_password
+MAIL_HOST=optional_smtp_host
+MAIL_PORT=587
+MAIL_SECURE=false
+MAIL_PASS=optional_smtp_password
+MAIL_FROM=OVPCASSS Portal <sender@example.edu.ph>
 ```
 
 Some integrations are optional for local development. Configure their credentials and callback URLs before using their connected features. Keep `.env` files and credential files private; never commit secrets to the repository.
@@ -129,6 +135,7 @@ Open the local URL printed by Vite (typically `http://localhost:5173`). The Goog
     |-- routes/
     |-- scripts/
     `-- utils/
+|-- docs/         # Project overview, planning, architecture, requirements and operations
 ```
 
 ## Collaboration
