@@ -141,3 +141,7 @@ Open the local URL printed by Vite (typically `http://localhost:5173`). The Goog
 ## Collaboration
 
 This system is a **student-developed project for Bukidnon State University's Office of the Vice President for Culture, Arts, Sports and Student Services (OVPCASSS)**. It is a collaboration between BukSU students and BukSU OVPCASSS, with students contributing to the design and development and the office providing the service context and needs the portal is intended to support.
+
+## License
+
+The OVPCASSS Portal is proprietary software. Copyright (c) 2026 Bukidnon State University / OVPCASSS. All rights reserved. See [LICENSE](LICENSE).

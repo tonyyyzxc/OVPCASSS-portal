@@ -1,21 +1,24 @@
 import { useDeferredValue, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Calendar, ClipboardList, Megaphone, Search } from "lucide-react";
+import { Calendar, ClipboardList, Megaphone, Search, UserRound } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { FileIcon } from "@/components/common";
 import { useResource } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 import { officeShort } from "@/lib/offices";
+import { useAuth } from "@/lib/authContext";
 import { cn } from "@/lib/utils";
 
 const EMPTY = [];
 
 function SearchPanel({ onClose }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const docs = useResource("/api/drive/shared");
   const requests = useResource("/api/requests");
   const posts = useResource("/api/announcements");
   const events = useResource("/api/schedule");
+  const people = useResource(user?.role === "admin" ? "/api/users" : null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const q = useDeferredValue(query).trim().toLowerCase();
@@ -62,6 +65,16 @@ function SearchPanel({ onClose }) {
             title: e.title,
             detail: `Event, ${dateTime(e.startTime)}`,
             icon: <Calendar aria-hidden="true" className="size-5 text-muted-foreground" strokeWidth={1.6} />,
+          })),
+        ...(people.data ?? EMPTY)
+          .filter((person) => has(person.name, person.email, person.office, person.role))
+          .slice(0, 5)
+          .map((person) => ({
+            key: `u${person.id}`,
+            to: `/settings?tab=users&q=${encodeURIComponent(person.name || person.email)}`,
+            title: person.name || person.email,
+            detail: `${officeShort(person.office)} · ${person.role}`,
+            icon: <UserRound aria-hidden="true" className="size-5 text-muted-foreground" strokeWidth={1.6} />,
           })),
       ]
     : EMPTY;
@@ -130,7 +143,7 @@ function SearchPanel({ onClose }) {
           <p className="px-3 py-8 text-center text-sm text-muted-foreground">
             {q
               ? `Nothing matches “${query.trim()}”. Try an office name or a shorter word.`
-              : "Type a file name, an office, or a word from an announcement."}
+              : "Type a file name, person, office, or announcement."}
           </p>
         ) : null}
       </div>
