@@ -113,7 +113,10 @@ router.patch("/:id", requireAuth, requireAdmin, async (req, res) => {
 
     const user = await User.findByIdAndUpdate(
       id,
-      { name, office, role },
+      {
+        $set: { name, office, role },
+        $inc: { tokenVersion: 1 },
+      },
       { returnDocument: "after" },
     );
     if (!user) return res.status(404).json({ error: "User not found" });
