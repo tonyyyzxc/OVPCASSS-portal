@@ -13,6 +13,7 @@ const Schedule = lazy(() => import("./pages/schedule"));
 const Announcements = lazy(() => import("./pages/announcements"));
 const AnnouncementDetail = lazy(() => import("./pages/announcementDetail"));
 const Settings = lazy(() => import("./pages/settings"));
+const About = lazy(() => import("./pages/about"));
 
 function App() {
   return (
@@ -30,6 +31,7 @@ function App() {
                 <Route path="/announcements" element={<Announcements />} />
                 <Route path="/announcements/:id" element={<AnnouncementDetail />} />
                 <Route path="/settings" element={<Settings />} />
+                <Route path="/about" element={<About />} />
               </Route>
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
