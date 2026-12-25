@@ -277,7 +277,8 @@ function UsersPanel() {
   const { user: me, setUser } = useAuth();
   const { toast, confirm } = useFeedback();
   const { data, loading, error, setData, reload } = useResource("/api/users");
-  const [search, setSearch] = useState("");
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(() => params.get("q") ?? "");
   const [dialog, setDialog] = useState({ open: false, person: null });
 
   const query = search.trim().toLowerCase();

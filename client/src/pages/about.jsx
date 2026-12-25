@@ -75,6 +75,12 @@ const policies = [
     description:
       "Administrators may manage names, offices and roles. Keep sign-in details secure, sign out on shared devices and report account changes or misuse. Role permissions do not grant authority to copy, disclose or delete records outside assigned duties.",
   },
+  {
+    icon: Scale,
+    title: "License",
+    description:
+      "The OVPCASSS Portal is proprietary software, copyright 2026 Bukidnon State University / OVPCASSS. Use, copying, modification and distribution are limited to authorized OVPCASSS and BukSU personnel.",
+  },
 ];
 
 export default function About() {

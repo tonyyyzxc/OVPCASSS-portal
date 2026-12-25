@@ -10,3 +10,4 @@ This folder contains the project documentation for the OVPCASSS Portal.
 - [Functional Requirements](FUNCTIONAL-REQUIREMENTS.md) - requirements and acceptance status
 - [Operations](OPERATIONS.md) - local setup, environment configuration and deployment checklist
 - [Security Report](SECURITY-REPORT.md) - security controls, findings and remaining work
+- [License](LICENSE.md) - proprietary use and copyright notice

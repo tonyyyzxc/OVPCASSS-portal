@@ -12,7 +12,8 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "bugs": {
     "url": "https://github.com/tonyyyzxc/OVPCASS-portal/issues"
