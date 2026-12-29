@@ -35,22 +35,38 @@ The portal provides a shared place to manage documents and requests, publish ann
 
 Access is organized by account role and office, so users see the workflows and information relevant to them.
 
+## User guide
+
+See the [OVPCASSS Portal User Guide](client/public/USER-GUIDE.md) for sign-in, document, request, announcement, schedule, settings, and troubleshooting instructions.
+
 ## System status
 
 The portal is under active development. Core workflows are available, but **security implementation and hardening are not yet complete**. Authentication and role-based access controls exist in the current code; a full security review and any remaining safeguards are still needed before production use with sensitive information.
 
 ## Technology stack
 
-| Area                  | Technologies                                                  |
-| --------------------- | ------------------------------------------------------------- |
-| Frontend              | React, Vite, React Router                                     |
-| UI and styling        | Tailwind CSS, Radix UI, Lucide, Motion                        |
-| Rich text and content | Tiptap, React Markdown                                        |
-| Backend               | Node.js, Express                                              |
-| Database              | MongoDB with Mongoose                                         |
-| File storage          | Google Drive API                                              |
-| Calendar              | Google Calendar API                                           |
-| Authentication        | Google OAuth, JWT-backed HttpOnly sessions, bcrypt, reCAPTCHA |
+| Area                  | Technologies and services                                                    |
+| --------------------- | ----------------------------------------------------------------------------- |
+| Frontend              | React, Vite, React Router                                                     |
+| UI and styling        | Tailwind CSS, Radix UI, Lucide, Motion                                        |
+| Rich text and content | Tiptap, React Markdown                                                        |
+| Backend               | Node.js, Express                                                              |
+| Database              | MongoDB with Mongoose                                                         |
+| File storage          | Google Drive API                                                              |
+| Calendar              | Google Calendar API                                                           |
+| Sign-in               | Google OAuth; password sign-in with bcrypt and Google reCAPTCHA                |
+| Sessions              | JWT-backed HttpOnly cookies                                                   |
+| Invitation email      | Nodemailer using Gmail or a configurable SMTP server                          |
+| Server security       | Helmet, CORS, and express-rate-limit                                           |
+
+### External APIs and integrations
+
+- **Google OAuth** verifies Google sign-ins.
+- **Google Drive API** stores and serves office documents.
+- **Google Calendar API** synchronizes connected calendars and portal events.
+- **Google reCAPTCHA** protects password sign-in from automated abuse.
+- **Gmail or SMTP** delivers account invitation email through Nodemailer.
+- **MongoDB** stores portal accounts, requests, announcements, schedules, and related metadata.
 
 ## Run locally
 

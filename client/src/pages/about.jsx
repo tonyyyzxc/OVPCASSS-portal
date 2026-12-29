@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   UserRoundCheck,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { PageHeader, Panel } from "@/components/common";
 import packageJson from "../../package.json";
 
@@ -79,7 +80,7 @@ const policies = [
     icon: Scale,
     title: "License",
     description:
-      "The OVPCASSS Portal is proprietary software, copyright 2026 Bukidnon State University / OVPCASSS. Use, copying, modification and distribution are limited to authorized OVPCASSS and BukSU personnel.",
+      "Copyright (c) 2026 Bukidnon State University / OVPCASSS. All rights reserved. The OVPCASSS Portal and source code are proprietary and may be used only by authorized OVPCASSS and BukSU personnel. Copying, modification, distribution, publication, sublicensing, sale or hosting requires prior written authorization. Third-party dependencies remain subject to their respective licenses.",
   },
 ];
 
@@ -107,6 +108,9 @@ export default function About() {
           <div className="rounded-lg border bg-muted/40 p-5">
             <p className="text-sm text-muted-foreground">Application version</p>
             <p className="mt-1 font-display text-2xl font-semibold">{packageJson.version}</p>
+            <div className="mt-4 flex flex-col items-start gap-2 text-sm font-medium">
+              <Link to="/guide" className="text-rust hover:underline">Open user guide</Link>
+            </div>
             <p className="mt-4 text-sm text-muted-foreground">Active development</p>
           </div>
         </div>
