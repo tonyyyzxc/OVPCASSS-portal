@@ -41,7 +41,9 @@ See the [OVPCASSS Portal User Guide](client/public/USER-GUIDE.md) for sign-in, d
 
 ## System status
 
-The portal is under active development. Core workflows are available, but **security implementation and hardening are not yet complete**. Authentication and role-based access controls exist in the current code; a full security review and any remaining safeguards are still needed before production use with sensitive information.
+Core portal workflows and application-level security controls are implemented.
+
+> **Before production:** Complete end-to-end QA and user acceptance testing, production deployment work, an external penetration test, and the university privacy/security review documented in the [Security Implementation Report](docs/SECURITY-REPORT.md). Keep the system in development or staging until these checks are complete, especially before using sensitive information.
 
 ## Technology stack
 
@@ -67,6 +69,45 @@ The portal is under active development. Core workflows are available, but **secu
 - **Google reCAPTCHA** protects password sign-in from automated abuse.
 - **Gmail or SMTP** delivers account invitation email through Nodemailer.
 - **MongoDB** stores portal accounts, requests, announcements, schedules, and related metadata.
+
+## Accounts and roles
+
+Accounts are invite-only. There is no public registration page.
+
+- **Admin:** Manages user accounts and roles, and has access to admin workflows such as document review and Google Calendar connection.
+- **Staff:** Uses the portal within their office and can contribute to office workflows. Some actions are limited to the user's own content or office.
+
+The first admin is bootstrapped with `server/scripts/createAdmin.js`. Admins can then invite staff or other admins from user management. The system does not currently have a separate superuser role; all admins have the same level of authority. A distinct superuser role can be added if the organization needs a protected system owner or additional separation of duties. The current app does not protect against an admin removing or demoting the last other admin, so keep more than one trusted admin account.
+
+## Set up an instance
+
+To run the portal locally or create a separate instance, start from a repository checkout and configure services for that instance. A separate instance does not inherit another instance's users, database, Google access, or mail credentials.
+
+1. Install Node.js and npm, then install or provision MongoDB and note the connection string.
+2. Create `server/.env` and `client/.env` using the examples in [Run locally](#run-locally). Use a dedicated MongoDB database and generate new `JWT_SECRET` and `SECRET_ENCRYPTION_KEY` values for this instance.
+3. Configure Google OAuth credentials for the client origin. Add Drive and Calendar callback URLs and credentials if those integrations will be used. Configure reCAPTCHA keys for password sign-in.
+4. Optionally configure Gmail or SMTP for invitation email. If mail is not configured, admins can still create accounts, but invitation email will not be delivered.
+5. Install dependencies and create the first admin account:
+
+   ```bash
+   cd server
+   npm install
+   # Set LOCAL_ADMIN_EMAIL and LOCAL_ADMIN_PASSWORD in .env first.
+   node scripts/createAdmin.js
+   ```
+
+   This creates the first active admin account in the configured MongoDB database. Keep the bootstrap credentials private and remove those two settings from the environment after account creation.
+6. Start the API with `npm run dev`. In a second terminal, install and start the client:
+
+   ```bash
+   cd client
+   npm install
+   npm run dev
+   ```
+
+7. Sign in as the initial admin and invite staff and any additional admins from user management.
+
+For a hosted deployment, configure the production client/API URLs and Google callback URLs, use HTTPS, and manage environment variables and service credentials outside the source repository. Review the [Operations guide](docs/OPERATIONS.md) and [System status](#system-status) before deployment.
 
 ## Run locally
 
