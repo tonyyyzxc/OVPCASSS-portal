@@ -17,6 +17,8 @@ const titles = {
   announcements: "Announcements",
   settings: "Settings",
   about: "About",
+  guide: "User guide",
+  legal: "Legal",
 };
 
 export default function Layout() {
